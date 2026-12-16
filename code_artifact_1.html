@@ -1,0 +1,3399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON 〇× BATTLE — 津軽弁アーケード</title>
+  <!-- Tailwind CSS 読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- フォント読み込み（Inter + サイバー/ネオン系日本語フォント） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Orbitron:wght@600;800;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Zen Kaku Gothic New"', 'Inter', 'sans-serif'],
+            display: ['Orbitron', '"Zen Kaku Gothic New"', 'sans-serif'],
+          },
+          colors: {
+            cyberbg: '#060712',
+            cyberpanel: '#0d1024',
+            neoncyan: '#00f5ff',
+            neonmagenta: '#ff2a85',
+            neongreen: '#39ff14',
+            neonyellow: '#ffe600',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* ネオン背景のグリッドと発光演出 */
+    body {
+      background-color: #060712;
+      background-image:
+        radial-gradient(circle at 18% 15%, rgba(0, 245, 255, 0.12), transparent 42%),
+        radial-gradient(circle at 82% 20%, rgba(255, 42, 133, 0.12), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(57, 255, 20, 0.08), transparent 48%),
+        linear-gradient(rgba(0, 245, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 42, 133, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: #f4f7ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .neon-title-text {
+      text-shadow:
+        0 0 8px rgba(0, 245, 255, 0.85),
+        0 0 20px rgba(0, 245, 255, 0.45),
+        0 0 38px rgba(255, 42, 133, 0.35);
+    }
+
+    .neon-box-cyan {
+      border: 1px solid rgba(0, 245, 255, 0.45);
+      box-shadow:
+        0 0 14px rgba(0, 245, 255, 0.16),
+        inset 0 0 18px rgba(0, 245, 255, 0.06);
+    }
+
+    .neon-box-magenta {
+      border: 1px solid rgba(255, 42, 133, 0.55);
+      box-shadow:
+        0 0 18px rgba(255, 42, 133, 0.22),
+        inset 0 0 20px rgba(255, 42, 133, 0.08);
+    }
+
+    .mark-o {
+      color: #00f5ff;
+      text-shadow:
+        0 0 10px rgba(0, 245, 255, 0.95),
+        0 0 24px rgba(0, 245, 255, 0.65);
+    }
+
+    .mark-x {
+      color: #ff2a85;
+      text-shadow:
+        0 0 10px rgba(255, 42, 133, 0.95),
+        0 0 24px rgba(255, 42, 133, 0.65);
+    }
+
+    .cell-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      padding: 0;
+      background: linear-gradient(145deg, rgba(16, 21, 48, 0.92), rgba(9, 12, 28, 0.96));
+      border: 1px solid rgba(0, 245, 255, 0.25);
+      box-shadow: inset 0 0 12px rgba(0, 245, 255, 0.05);
+      transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .cell-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      border-color: rgba(0, 245, 255, 0.8);
+      box-shadow:
+        0 0 16px rgba(0, 245, 255, 0.28),
+        inset 0 0 16px rgba(0, 245, 255, 0.12);
+    }
+
+    .cell-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    /* 盤面3x3グリッドとセル内SVG（〇・×）＆勝利ラインの厳密な1:1正方形固定 */
+    .board-square-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 2.4vw, 16px);
+      width: clamp(260px, 86vw, 430px);
+      height: auto;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      margin-inline: auto;
+      box-sizing: border-box;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* リプレイ用3x3正方形盤面 */
+    .replay-square-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: clamp(6px, 1.8vw, 12px);
+      width: clamp(210px, 72vw, 290px);
+      height: auto;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      margin-inline: auto;
+      box-sizing: border-box;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .replay-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(16, 21, 48, 0.92), rgba(9, 12, 28, 0.96));
+      border: 1px solid rgba(0, 245, 255, 0.25);
+    }
+
+    .mark-svg-wrap {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 62%;
+      height: 62%;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .mark-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .win-line-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      aspect-ratio: 1 / 1;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* 勝利ラインのハイライト */
+    .cell-win-o {
+      background: linear-gradient(145deg, rgba(0, 245, 255, 0.24), rgba(13, 24, 48, 0.96)) !important;
+      border-color: #00f5ff !important;
+      box-shadow:
+        0 0 24px rgba(0, 245, 255, 0.85),
+        inset 0 0 20px rgba(0, 245, 255, 0.35) !important;
+      animation: winPulseCyan 1.1s ease-in-out infinite alternate;
+    }
+
+    .cell-win-x {
+      background: linear-gradient(145deg, rgba(255, 42, 133, 0.25), rgba(36, 12, 34, 0.96)) !important;
+      border-color: #ff2a85 !important;
+      box-shadow:
+        0 0 24px rgba(255, 42, 133, 0.85),
+        inset 0 0 20px rgba(255, 42, 133, 0.35) !important;
+      animation: winPulseMagenta 1.1s ease-in-out infinite alternate;
+    }
+
+    @keyframes winPulseCyan {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    @keyframes winPulseMagenta {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.45) rotate(-12deg); }
+      75% { opacity: 1; transform: scale(1.12) rotate(3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    .mark-pop {
+      animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ハンバーガーメニュードロワー */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 4, 12, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+    }
+
+    .drawer-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      height: 100vh;
+      width: min(92vw, 390px);
+      background: linear-gradient(180deg, #0d1128 0%, #070917 100%);
+      border-left: 1px solid rgba(0, 245, 255, 0.45);
+      box-shadow: -10px 0 36px rgba(0, 245, 255, 0.18);
+      z-index: 50;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+    }
+
+    .drawer-closed {
+      transform: translateX(100%);
+    }
+
+    .drawer-open {
+      transform: translateX(0);
+    }
+
+    /* カスタムレンジスライダー */
+    input[type="range"].neon-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #39ff14 0%, #ffe600 45%, #ff2a85 100%);
+      box-shadow: 0 0 12px rgba(255, 42, 133, 0.35);
+      outline: none;
+    }
+
+    input[type="range"].neon-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #060712;
+      border: 3px solid #00f5ff;
+      box-shadow: 0 0 14px #00f5ff, 0 0 24px rgba(0, 245, 255, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].neon-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"].neon-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #060712;
+      border: 3px solid #00f5ff;
+      box-shadow: 0 0 14px #00f5ff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-neonmagenta selection:text-white">
+  <!-- JavaScript 無効時の熱血津軽弁説得カード -->
+  <noscript>
+    <div class="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#060712]">
+      <div class="max-w-xl w-full rounded-2xl p-6 sm:p-8 bg-[#12091d] border-2 border-[#ff2a85] shadow-[0_0_32px_rgba(255,42,133,0.55)] text-center space-y-5">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#ff2a85]/20 border border-[#ff2a85] text-[#ffe600] text-sm font-black tracking-wider">
+          <span>⚡</span>
+          <span>SCRIPT STOP WARNING</span>
+          <span>⚡</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-[#00f5ff] leading-snug" style="text-shadow: 0 0 14px rgba(0,245,255,0.8);">
+          おやっ！？JavaScript 止まってるんでねぇか〜！？
+        </h1>
+        <p class="text-base sm:text-lg font-bold text-white leading-relaxed bg-black/45 rounded-xl p-4 border border-[#00f5ff]/40">
+          「はぁ〜っ！JavaScript切ってあんのかや！？そんでこの画面出てんだべさ！早くJavaScriptオンにしてリロードすてけれじゃ〜！(；ﾟДﾟ) スクリプト動かねば〇×ゲームも俺との勝負も始まんねぇってば〜！🔥😤」
+        </p>
+        <p class="text-sm sm:text-base text-pink-200/90 leading-relaxed">
+          ブラウザの設定から JavaScript ばオンにしてから、ページば再読み込み（リロード）すてけれな！ボットも友達も、おめさんの参戦ば今か今かと待ってるんだじゃ〜！🙌✨(ง •̀_•́)ง
+        </p>
+        <div class="pt-2 text-xs sm:text-sm font-bold text-[#39ff14]">
+          👉 設定オン → 画面リロード（F5 / 再読み込みボタン）で即スタートだべさ！✨
+        </div>
+      </div>
+    </div>
+  </noscript>
+
+  <!-- メインアプリコンテナ（JS有効時に表示） -->
+  <div id="app" class="max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
+    <!-- 通知トーストバナー（alert代替） -->
+    <div id="toastBanner" class="hidden rounded-xl px-4 py-3 border border-neongreen/60 bg-emerald-950/80 text-neongreen text-xs sm:text-sm font-bold shadow-[0_0_18px_rgba(57,255,20,0.25)] flex items-center justify-between gap-3">
+      <span id="toastText"></span>
+      <button id="toastCloseBtn" type="button" class="text-xs px-2 py-0.5 rounded bg-white/10 text-white hover:bg-white/20 cursor-pointer">✕</button>
+    </div>
+
+    <!-- ヘッダー -->
+    <header class="rounded-2xl p-4 sm:p-6 neon-box-cyan bg-cyberpanel/85 backdrop-blur-md">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 text-xs font-display font-bold tracking-widest uppercase text-neongreen mb-1">
+            <span class="w-2 h-2 rounded-full bg-neongreen animate-ping"></span>
+            <span>TSUGARU NEON ARCADE</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-black font-display tracking-wide text-neoncyan neon-title-text">
+            NEON <span class="mark-o">〇</span><span class="mark-x">×</span> BATTLE
+          </h1>
+          <p class="text-xs sm:text-sm text-cyan-100/80 mt-1 font-medium">
+            光る盤面で三つ並ばせろじゃ〜！強さ100%はガチ無敗のミニマックスだべさ🔥😎✨
+          </p>
+        </div>
+
+        <!-- サウンド＆全体リセット＆右上のハンバーガーメニュー -->
+        <div class="flex items-center gap-2 sm:gap-2.5 self-start sm:self-center">
+          <button
+            id="soundToggleBtn"
+            type="button"
+            class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-neoncyan/60 bg-cyan-950/50 text-neoncyan hover:bg-neoncyan/20 transition cursor-pointer flex items-center gap-1.5"
+            aria-pressed="true"
+          >
+            <span id="soundIcon">🔊</span>
+            <span id="soundLabel">ピコ音: ON</span>
+          </button>
+          <button
+            id="resetAllBtn"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-neonmagenta/60 bg-pink-950/40 text-pink-200 hover:bg-neonmagenta/25 hover:text-white transition cursor-pointer"
+          >
+            スコア初期化
+          </button>
+          <button
+            id="hamburgerBtn"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-black border-2 border-neonyellow/75 bg-yellow-950/35 text-neonyellow hover:bg-neonyellow/20 shadow-[0_0_14px_rgba(255,230,0,0.25)] transition cursor-pointer flex items-center gap-2"
+            aria-label="履歴・.dngsデータメニューば開ぐ"
+            aria-expanded="false"
+          >
+            <span class="flex flex-col justify-center gap-1 w-4" aria-hidden="true">
+              <span class="block h-0.5 w-full bg-current rounded-full"></span>
+              <span class="block h-0.5 w-full bg-current rounded-full"></span>
+              <span class="block h-0.5 w-full bg-current rounded-full"></span>
+            </span>
+            <span>履歴 / .dngs</span>
+            <span
+              id="historyCountBadge"
+              class="px-1.5 py-0.5 text-[11px] font-display rounded-full bg-neonmagenta text-white leading-none"
+            >
+              0
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- モード＆強さ＆先攻設定パネル -->
+    <section class="rounded-2xl p-4 sm:p-5 neon-box-cyan bg-cyberpanel/80 backdrop-blur-md space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 対戦モード切り替え -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold tracking-wider text-cyan-300/90 uppercase">
+            1. 対戦モードば選べじゃ
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="modeBotBtn"
+              type="button"
+              class="py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border-2 border-neoncyan bg-neoncyan/20 text-white shadow-[0_0_16px_rgba(0,245,255,0.35)]"
+            >
+              🤖 ボット対戦
+            </button>
+            <button
+              id="modeFriendBtn"
+              type="button"
+              class="py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border border-white/15 bg-white/5 text-slate-300 hover:border-neonmagenta/60 hover:text-white"
+            >
+              👯 友達と対戦
+            </button>
+          </div>
+        </div>
+
+        <!-- 先攻・後攻 / 手番設定 -->
+        <div class="space-y-2">
+          <label id="starterLabel" class="block text-xs font-bold tracking-wider text-cyan-300/90 uppercase">
+            2. 誰から始めるべか？（おめさん＝〇 / ボット＝×）
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="starterOBtn"
+              type="button"
+              class="py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border-2 border-neoncyan bg-neoncyan/15 text-neoncyan"
+            >
+              〇 先攻スタート
+            </button>
+            <button
+              id="starterXBtn"
+              type="button"
+              class="py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border border-white/15 bg-white/5 text-slate-300 hover:border-neonmagenta/60 hover:text-white"
+            >
+              × 後攻スタート
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ボット強さ設定（ボットモード時のみ表示） -->
+      <div id="botDifficultyPanel" class="pt-3 border-t border-white/10 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold tracking-wider text-neonyellow uppercase">
+              ボットの強さ（ミニマックス発動率 0% 〜 100%）
+            </span>
+            <p id="botRankDesc" class="text-xs text-slate-300 mt-0.5">
+              100%ミニマックス発動！おめさんは引き分けか負けにしかならねべさ〜！😎🔥
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span
+              id="botStrengthBadge"
+              class="px-3 py-1 rounded-full font-display font-black text-sm bg-neonmagenta/25 border border-neonmagenta text-neonmagenta shadow-[0_0_12px_rgba(255,42,133,0.45)]"
+            >
+              100%
+            </span>
+          </div>
+        </div>
+
+        <!-- スライダー -->
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-bold text-neongreen shrink-0">0%</span>
+          <input
+            id="botStrengthSlider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="100"
+            class="neon-slider w-full cursor-pointer"
+            aria-label="ボットの強さ（ミニマックス発動率）スライダー"
+          />
+          <span class="text-xs font-bold text-neonmagenta shrink-0">100%</span>
+        </div>
+
+        <!-- 強さプリセットボタン -->
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            data-preset="15"
+            class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-neongreen/40 bg-neongreen/10 text-neongreen hover:bg-neongreen/25 transition cursor-pointer"
+          >
+            よわっち (15%)
+          </button>
+          <button
+            type="button"
+            data-preset="50"
+            class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-cyan-400/40 bg-cyan-400/10 text-cyan-200 hover:bg-cyan-400/25 transition cursor-pointer"
+          >
+            ふつう (50%)
+          </button>
+          <button
+            type="button"
+            data-preset="80"
+            class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-neonyellow/40 bg-neonyellow/10 text-neonyellow hover:bg-neonyellow/25 transition cursor-pointer"
+          >
+            つよめ (80%)
+          </button>
+          <button
+            type="button"
+            data-preset="100"
+            class="preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-neonmagenta/60 bg-neonmagenta/20 text-neonmagenta hover:bg-neonmagenta/35 transition cursor-pointer"
+          >
+            むてき (100%)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- メイン対戦エリア：スコア＆ステータス + 3x3盤面 -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 左側：スコアボード＆津軽弁実況バナー -->
+      <section class="lg:col-span-5 space-y-4">
+        <!-- スコアボード -->
+        <div class="rounded-2xl p-4 sm:p-5 neon-box-cyan bg-cyberpanel/85 backdrop-blur-md">
+          <h2 class="text-xs font-bold tracking-widest uppercase text-cyan-300/80 mb-3">
+            SCORE BOARD（戦績）
+          </h2>
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="rounded-xl p-3 bg-cyan-950/45 border border-neoncyan/35">
+              <div id="scoreOLabel" class="text-xs font-bold text-neoncyan truncate">おめさん (〇)</div>
+              <div id="scoreO" class="text-2xl sm:text-3xl font-black font-display text-white mt-1">0</div>
+            </div>
+            <div class="rounded-xl p-3 bg-yellow-950/35 border border-neonyellow/35">
+              <div class="text-xs font-bold text-neonyellow">引き分け</div>
+              <div id="scoreDraw" class="text-2xl sm:text-3xl font-black font-display text-white mt-1">0</div>
+            </div>
+            <div class="rounded-xl p-3 bg-pink-950/45 border border-neonmagenta/35">
+              <div id="scoreXLabel" class="text-xs font-bold text-neonmagenta truncate">ボット (×)</div>
+              <div id="scoreX" class="text-2xl sm:text-3xl font-black font-display text-white mt-1">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 津軽弁実況・煽り・応援カード -->
+        <div id="statusCard" class="rounded-2xl p-4 sm:p-5 neon-box-magenta bg-cyberpanel/90 backdrop-blur-md space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="turnBadge" class="px-3 py-1 rounded-full text-xs font-black bg-neoncyan/20 text-neoncyan border border-neoncyan/50">
+              〇 の番だじゃ！
+            </span>
+            <span id="botThinkingIndicator" class="hidden text-xs font-bold text-neonmagenta animate-pulse">
+              ボット考え中...
+            </span>
+          </div>
+          <p id="statusMessage" class="text-base sm:text-lg font-black text-white leading-snug">
+            さぁ、〇ば置いでみろじゃ〜！どごさ打つべか？
+          </p>
+          <p id="tsugaruSubMessage" class="text-xs sm:text-sm text-pink-200/85 leading-relaxed">
+            縦・横・斜め、どれが一つでも三つ揃えばおめさんの勝ちだべさ！
+          </p>
+        </div>
+
+        <!-- 再戦・リセット操作ボタン -->
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="rematchBtn"
+            type="button"
+            class="py-3.5 px-4 rounded-xl font-black text-sm sm:text-base bg-gradient-to-r from-neoncyan to-sky-400 text-slate-950 shadow-[0_0_20px_rgba(0,245,255,0.45)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer"
+          >
+            🔄 もう一丁やるべ！
+          </button>
+          <button
+            id="clearBoardBtn"
+            type="button"
+            class="py-3.5 px-4 rounded-xl font-black text-sm sm:text-base bg-white/10 border border-white/25 text-white hover:bg-white/15 active:scale-[0.98] transition cursor-pointer"
+          >
+            🧹 盤面クリア
+          </button>
+        </div>
+      </section>
+
+      <!-- 右側：3×3 ネオン盤面 -->
+      <section class="lg:col-span-7 flex justify-center">
+        <div class="rounded-2xl p-4 sm:p-6 neon-box-cyan bg-cyberpanel/85 backdrop-blur-md w-fit max-w-full flex items-center justify-center">
+          <div class="relative w-fit h-fit mx-auto">
+            <div
+              id="boardGrid"
+              class="board-square-grid"
+              role="grid"
+              aria-label="〇×ゲームの3x3盤面"
+            >
+              <!-- 9マスはJavaScriptで生成 -->
+            </div>
+            <svg
+              id="winLineOverlay"
+              class="win-line-overlay hidden"
+              viewBox="0 0 300 300"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <line
+                id="winLineBeam"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="0"
+                stroke="#00f5ff"
+                stroke-width="10"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- フッター -->
+    <footer class="text-center text-xs text-slate-400 pt-1 pb-4 space-y-1">
+      <div>津軽弁ネオン〇×アーケード • Web Audio ピコ音対応 • 強さ100はミニマックス完全探索</div>
+      <div>LocalStorage 自動保存 • .dngs（ZIP+JSON）書き出し＆読み込み • リプレイ再生対応 💾✨</div>
+    </footer>
+  </div>
+
+  <!-- 右上ハンバーガーメニュー：履歴＆.dngsデータ管理ドロワー -->
+  <div
+    id="historyDrawerBackdrop"
+    class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden opacity-0 transition-opacity duration-200"
+    aria-hidden="true"
+  ></div>
+  <aside
+    id="historyDrawer"
+    class="fixed top-0 right-0 z-50 h-full w-full max-w-lg bg-[#090c1e]/98 border-l-2 border-neoncyan shadow-[-10px_0_40px_rgba(0,245,255,0.28)] translate-x-full transition-transform duration-250 flex flex-col overflow-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="historyDrawerTitle"
+  >
+    <!-- ドロワーヘッダー -->
+    <div class="p-4 sm:p-5 border-b border-white/10 bg-cyberpanel/90 flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[11px] font-display font-bold tracking-widest text-neonyellow uppercase">
+          LOCALSTORAGE &amp; .DNGS ARCHIVE
+        </div>
+        <h2 id="historyDrawerTitle" class="text-lg sm:text-xl font-black text-neoncyan">
+          対局履歴＆リプレイ倉庫 📜🔥
+        </h2>
+      </div>
+      <button
+        id="closeDrawerBtn"
+        type="button"
+        class="px-3 py-2 rounded-xl text-sm font-black border border-white/20 bg-white/10 text-white hover:bg-neonmagenta/30 hover:border-neonmagenta transition cursor-pointer"
+      >
+        ✕ 閉じる
+      </button>
+    </div>
+
+    <!-- .dngs 書き出し / 読み込み / 削除アクションバー -->
+    <div class="p-4 border-b border-white/10 bg-black/35 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button
+          id="exportDngsBtn"
+          type="button"
+          class="py-2.5 px-3.5 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-neongreen to-emerald-400 text-slate-950 shadow-[0_0_16px_rgba(57,255,20,0.35)] hover:brightness-110 transition cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <span>📦</span>
+          <span>.dngs で保存するじゃ</span>
+        </button>
+        <label
+          for="importDngsInput"
+          class="py-2.5 px-3.5 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-neoncyan to-sky-400 text-slate-950 shadow-[0_0_16px_rgba(0,245,255,0.35)] hover:brightness-110 transition cursor-pointer flex items-center justify-center gap-1.5 text-center"
+        >
+          <span>📂</span>
+          <span>.dngs ば読み込むじゃ</span>
+        </label>
+        <input
+          id="importDngsInput"
+          type="file"
+          accept=".dngs,.zip,.json,application/zip,application/json"
+          class="hidden"
+        />
+      </div>
+
+      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+        <span id="storageStatusText" class="truncate">
+          💾 LocalStorage 連動中（0件保存済み）
+        </span>
+        <button
+          id="clearHistoryBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg font-bold border border-neonmagenta/50 bg-neonmagenta/10 text-pink-200 hover:bg-neonmagenta/25 transition cursor-pointer shrink-0"
+        >
+          履歴全消去
+        </button>
+      </div>
+
+      <!-- 操作フィードバック通知バナー（alert不使用） -->
+      <div
+        id="archiveToast"
+        class="hidden rounded-xl px-3 py-2 text-xs font-bold border border-neongreen/60 bg-emerald-950/60 text-neongreen leading-relaxed"
+      ></div>
+    </div>
+
+    <!-- 対局履歴リスト -->
+    <div id="historyListContainer" class="flex-1 overflow-y-auto p-4 space-y-3">
+      <!-- JavaScriptで対局グループ一覧を描画 -->
+    </div>
+  </aside>
+
+  <!-- リプレイ再生モーダル -->
+  <div
+    id="replayModal"
+    class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-5 overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="replayModalTitle"
+  >
+    <div class="w-full max-w-3xl rounded-2xl neon-box-magenta bg-[#0b0e22] border-2 border-neonmagenta shadow-[0_0_40px_rgba(255,42,133,0.45)] overflow-hidden my-auto">
+      <!-- リプレイヘッダー -->
+      <div class="p-4 sm:p-5 border-b border-white/10 bg-cyberpanel flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] font-display font-bold tracking-widest text-neoncyan uppercase">
+            MATCH REPLAY THEATER
+          </div>
+          <h2 id="replayModalTitle" class="text-lg sm:text-2xl font-black text-white">
+            あの時の勝負リプレイだじゃ〜！🎬🔥
+          </h2>
+        </div>
+        <button
+          id="closeReplayBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border border-white/25 bg-white/10 text-white hover:bg-neonmagenta/30 hover:border-neonmagenta transition cursor-pointer"
+        >
+          ✕ リプレイ終了
+        </button>
+      </div>
+
+      <!-- リプレイ本体 -->
+      <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <!-- 左：1:1正方形リプレイ盤面 -->
+        <div class="md:col-span-6 flex justify-center">
+          <div class="relative w-fit h-fit mx-auto p-3 rounded-2xl bg-cyberpanel/90 border border-neoncyan/40">
+            <div
+              id="replayBoardGrid"
+              class="board-square-grid"
+              style="width: clamp(230px, 72vw, 320px);"
+              role="grid"
+              aria-label="リプレイ用3x3盤面"
+            ></div>
+            <svg
+              id="replayWinLineOverlay"
+              class="win-line-overlay hidden"
+              viewBox="0 0 300 300"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <line
+                id="replayWinLineBeam"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="0"
+                stroke="#00f5ff"
+                stroke-width="10"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+        </div>
+
+        <!-- 右：対局メタ情報＆ステップ操作 -->
+        <div class="md:col-span-6 space-y-4">
+          <div id="replayMetaBox" class="rounded-xl p-3.5 bg-black/45 border border-white/10 space-y-1.5 text-xs sm:text-sm">
+            <!-- メタ情報描画 -->
+          </div>
+
+          <div class="rounded-xl p-3.5 bg-cyan-950/35 border border-neoncyan/35 space-y-1">
+            <div class="flex items-center justify-between text-xs font-bold text-neoncyan">
+              <span id="replayStepCounter">手番: 0 / 0</span>
+              <span id="replayStepTime" class="font-mono text-[11px] text-cyan-200/80">--:--:--.---</span>
+            </div>
+            <p id="replayStepNarration" class="text-sm font-black text-white leading-snug">
+              開始前の盤面だじゃ！再生ば押してみろじゃ〜！
+            </p>
+          </div>
+
+          <!-- ステップ＆自動再生コントローラー -->
+          <div class="grid grid-cols-4 gap-2">
+            <button
+              id="replayStartBtn"
+              type="button"
+              class="py-2.5 px-2 rounded-xl text-xs font-black border border-white/20 bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+              title="最初へ"
+            >
+              ⏮ 最初
+            </button>
+            <button
+              id="replayPrevBtn"
+              type="button"
+              class="py-2.5 px-2 rounded-xl text-xs font-black border border-neoncyan/50 bg-neoncyan/15 text-neoncyan hover:bg-neoncyan/25 transition cursor-pointer"
+              title="1手戻る"
+            >
+              ◀ 戻る
+            </button>
+            <button
+              id="replayPlayBtn"
+              type="button"
+              class="py-2.5 px-2 rounded-xl text-xs font-black bg-gradient-to-r from-neonmagenta to-pink-500 text-white shadow-[0_0_16px_rgba(255,42,133,0.45)] hover:brightness-110 transition cursor-pointer"
+              title="自動再生/一時停止"
+            >
+              ▶ 再生
+            </button>
+            <button
+              id="replayNextBtn"
+              type="button"
+              class="py-2.5 px-2 rounded-xl text-xs font-black border border-neoncyan/50 bg-neoncyan/15 text-neoncyan hover:bg-neoncyan/25 transition cursor-pointer"
+              title="1手進む"
+            >
+              次へ ▶
+            </button>
+          </div>
+
+          <!-- スクラブスライダー -->
+          <div>
+            <input
+              id="replayScrubber"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              class="neon-slider w-full cursor-pointer"
+              aria-label="リプレイ進行度スライダー"
+            />
+          </div>
+
+          <!-- 手順ログ一覧 -->
+          <div class="rounded-xl p-2.5 bg-black/40 border border-white/10 max-h-36 overflow-y-auto space-y-1">
+            <div class="text-[11px] font-bold text-slate-400 px-1">指し手ログ（クリックでその手へジャンプ）</div>
+            <div id="replayMoveLog" class="space-y-1"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * NEON 〇× BATTLE（津軽弁エディション）
+     * - 友達対戦（ローカル2人）とボット対戦（強さ0〜100）に対応
+     * - 強さ100はミニマックス法（深さ重み付け・最速勝利/最長遅延）でプレイヤー無敗を実現
+     * - Web Audio API による合成ピコピコサウンド（外部音声ファイル不使用）
+     * - LocalStorage 自動保存＆リプレイ再生＆本物のZIP構造を持つ .dngs 書き出し・読み込み対応
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'neon_marubatsu_tsugaru_history_v1';
+      const MAX_STORED_MATCHES = 100;
+
+      // 勝利ライン（行・列・斜め）のインデックス組み合わせ
+      const WIN_LINES = [
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+        [0, 3, 6],
+        [1, 4, 7],
+        [2, 5, 8],
+        [0, 4, 8],
+        [2, 4, 6],
+      ];
+
+      // 津軽弁メッセージ集
+      const MESSAGES = {
+        turnO_bot: [
+          'おめさんの番だじゃ！〇ばどごさ置ぐべか？😏✨',
+          'さぁて、どう攻めるべな〜？〇を置いでみろじゃ！🔥',
+          'ボットばぎゃふんと言わせろじゃ〜！〇の番だべさ！(ง •̀_•́)ง',
+        ],
+        turnO_friend: [
+          '〇さんの番だじゃ〜！狙い定めで置いでみろ！✨😄',
+          '次は〇だべさ！相手の隙ば突けじゃ〜！🔥',
+        ],
+        turnX_friend: [
+          '×さんの番だじゃ〜！逆転の一手ば見せるべか？😏⚡',
+          '次は×だべさ！三つ並ばせてやれじゃ〜！🙌',
+        ],
+        botThinking100: [
+          'ふふふ…ミニマックス100%稼働中だじゃ！おめさんの手は全部見通してんだべさ…😎🔮',
+          '全読み計算中だじゃ〜！勝てると思ってるんかや〜？😏⚡',
+        ],
+        botThinkingNormal: [
+          'ボットが頭ひねってるじゃ…ミニマックス発動すっかランダムか、ちょっと待てな〜！🤔💭',
+          'どごさ打つべか、ボットが考え中だべさ！🎲✨',
+        ],
+        winO_bot: {
+          title: 'おめさんの勝ちだじゃ〜！！めでてぇ〜！！🎉🥳🔥',
+          sub: 'よくやったべさ！ボットば見事ぶち抜いたなや〜！もう一丁いくべか？🙌✨',
+        },
+        winX_bot: {
+          title: 'ボットの勝ちだじゃ〜！参ったかや〜？😏🏆',
+          sub: 'あちゃ〜、ボットに三つ並ばされちまったなや！悔しかったらもう一回やってみろじゃ〜！( *´艸｀)',
+        },
+        winO_friend: {
+          title: '〇さんの勝利だじゃ〜！！あっぱれ〜！🔥🎉',
+          sub: '見事な三目並べだべさ！×さん、次は負けないように気合入れろじゃ〜！(ง •̀_•́)ง',
+        },
+        winX_friend: {
+          title: '×さんの勝利だじゃ〜！！おめどぅ〜！⚡🏆',
+          sub: 'バッチリ決まったなや！〇さん、リベンジするべが〜？😏🔥',
+        },
+        draw: {
+          title: '引き分けだじゃ〜！いい勝負だったなや〜🤝✨',
+          sub: 'どっちも一歩も引かねぇ熱戦だったべさ！決着ばつけるべが、もう一丁いくべ！🔥🙌',
+        },
+      };
+
+      // アプリケーション状態
+      const state = {
+        mode: 'bot', // 'bot' | 'friend'
+        starter: 'O', // 'O' | 'X'
+        botStrength: 100, // 0..100
+        board: Array(9).fill(null), // 'O' | 'X' | null
+        currentTurn: 'O', // 'O' | 'X'
+        winner: null, // 'O' | 'X' | 'draw' | null
+        winLine: null, // number[] | null
+        moves: [], // 現在の対局の手順ログ
+        scores: { O: 0, X: 0, draw: 0 },
+        soundEnabled: true,
+        isBotBusy: false,
+        moveHistory: [], // 現対局の手順記録
+        matchHistory: [], // 保存された全対局グループ一覧
+        replay: {
+          match: null,
+          stepIndex: 0,
+          isPlaying: false,
+          timerId: null,
+        },
+      };
+
+      // DOM要素キャッシュ
+      const dom = {
+        boardGrid: document.getElementById('boardGrid'),
+        winLineOverlay: document.getElementById('winLineOverlay'),
+        winLineBeam: document.getElementById('winLineBeam'),
+        modeBotBtn: document.getElementById('modeBotBtn'),
+        modeFriendBtn: document.getElementById('modeFriendBtn'),
+        starterOBtn: document.getElementById('starterOBtn'),
+        starterXBtn: document.getElementById('starterXBtn'),
+        starterLabel: document.getElementById('starterLabel'),
+        botDifficultyPanel: document.getElementById('botDifficultyPanel'),
+        botStrengthSlider: document.getElementById('botStrengthSlider'),
+        botStrengthBadge: document.getElementById('botStrengthBadge'),
+        botRankDesc: document.getElementById('botRankDesc'),
+        presetBtns: Array.from(document.querySelectorAll('.preset-btn')),
+        scoreOLabel: document.getElementById('scoreOLabel'),
+        scoreXLabel: document.getElementById('scoreXLabel'),
+        scoreO: document.getElementById('scoreO'),
+        scoreX: document.getElementById('scoreX'),
+        scoreDraw: document.getElementById('scoreDraw'),
+        turnBadge: document.getElementById('turnBadge'),
+        botThinkingIndicator: document.getElementById('botThinkingIndicator'),
+        statusMessage: document.getElementById('statusMessage'),
+        tsugaruSubMessage: document.getElementById('tsugaruSubMessage'),
+        statusCard: document.getElementById('statusCard'),
+        rematchBtn: document.getElementById('rematchBtn'),
+        clearBoardBtn: document.getElementById('clearBoardBtn'),
+        resetAllBtn: document.getElementById('resetAllBtn'),
+        soundToggleBtn: document.getElementById('soundToggleBtn'),
+        soundIcon: document.getElementById('soundIcon'),
+        soundLabel: document.getElementById('soundLabel'),
+        // ハンバーガーメニュー＆.dngs＆履歴ドロワー要素
+        hamburgerBtn: document.getElementById('hamburgerBtn'),
+        historyCountBadge: document.getElementById('historyCountBadge'),
+        historyDrawerBackdrop: document.getElementById('historyDrawerBackdrop'),
+        historyDrawer: document.getElementById('historyDrawer'),
+        closeDrawerBtn: document.getElementById('closeDrawerBtn'),
+        exportDngsBtn: document.getElementById('exportDngsBtn'),
+        importDngsInput: document.getElementById('importDngsInput'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        storageStatusText: document.getElementById('storageStatusText'),
+        archiveToast: document.getElementById('archiveToast'),
+        historyListContainer: document.getElementById('historyListContainer'),
+        // リプレイモーダル要素
+        replayModal: document.getElementById('replayModal'),
+        replayModalTitle: document.getElementById('replayModalTitle'),
+        closeReplayBtn: document.getElementById('closeReplayBtn'),
+        replayBoardGrid: document.getElementById('replayBoardGrid'),
+        replayWinLineOverlay: document.getElementById('replayWinLineOverlay'),
+        replayWinLineBeam: document.getElementById('replayWinLineBeam'),
+        replayMetaBox: document.getElementById('replayMetaBox'),
+        replayStepCounter: document.getElementById('replayStepCounter'),
+        replayStepTime: document.getElementById('replayStepTime'),
+        replayStepNarration: document.getElementById('replayStepNarration'),
+        replayStartBtn: document.getElementById('replayStartBtn'),
+        replayPrevBtn: document.getElementById('replayPrevBtn'),
+        replayPlayBtn: document.getElementById('replayPlayBtn'),
+        replayNextBtn: document.getElementById('replayNextBtn'),
+        replayScrubber: document.getElementById('replayScrubber'),
+        replayMoveLog: document.getElementById('replayMoveLog'),
+        toastBanner: document.getElementById('toastBanner'),
+        toastText: document.getElementById('toastText'),
+        toastCloseBtn: document.getElementById('toastCloseBtn'),
+        drawerBackdrop: document.getElementById('drawerBackdrop'),
+        hamburgerDrawer: document.getElementById('hamburgerDrawer'),
+        drawerHistorySummary: document.getElementById('drawerHistorySummary'),
+        replayMetaText: document.getElementById('replayMetaText'),
+        replayTimestampDetail: document.getElementById('replayTimestampDetail'),
+        replayOpponentDetail: document.getElementById('replayOpponentDetail'),
+        replayXmlBox: document.getElementById('replayXmlBox'),
+        replayMoveDetail: document.getElementById('replayMoveDetail'),
+        replayPlayPauseBtn: document.getElementById('replayPlayPauseBtn'),
+        replaySpeedBtns: Array.from(document.querySelectorAll('.replay-speed-btn')),
+      };
+
+      function showToast(msg) {
+        dom.toastText.textContent = msg;
+        dom.toastBanner.classList.remove('hidden');
+      }
+
+      function hideToast() {
+        dom.toastBanner.classList.add('hidden');
+      }
+
+      // タイムスタンプ（年・月・日・時・分・秒・ミリ秒）生成
+      function buildTimestampInfo(dateObj = new Date()) {
+        const year = dateObj.getFullYear();
+        const month = dateObj.getMonth() + 1;
+        const day = dateObj.getDate();
+        const hour = dateObj.getHours();
+        const minute = dateObj.getMinutes();
+        const second = dateObj.getSeconds();
+        const millisecond = dateObj.getMilliseconds();
+
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const pad3 = (n) => String(n).padStart(3, '0');
+
+        const compactKey =
+          `${year}${pad2(month)}${pad2(day)}_${pad2(hour)}${pad2(minute)}${pad2(second)}_${pad3(millisecond)}`;
+        const formattedTimestamp =
+          `${year}年${month}月${day}日 ${pad2(hour)}時${pad2(minute)}分${pad2(second)}秒${pad3(millisecond)}ミリ秒`;
+
+        return {
+          year,
+          month,
+          day,
+          hour,
+          minute,
+          second,
+          millisecond,
+          formattedTimestamp,
+          compactKey,
+          isoString: dateObj.toISOString(),
+        };
+      }
+
+      // ボットの強さに応じた「ナンバーセットXML」生成
+      function buildNumberSetXml(strength) {
+        const s = Math.max(0, Math.min(100, Number(strength) || 0));
+        let setNumber = 1;
+        let setName = 'RANDOM_PURE';
+        if (s === 100) {
+          setNumber = 100;
+          setName = 'MINIMAX_UNBEATABLE';
+        } else if (s >= 80) {
+          setNumber = 80;
+          setName = 'MINIMAX_HEAVY';
+        } else if (s >= 50) {
+          setNumber = 50;
+          setName = 'MINIMAX_HALF';
+        } else if (s >= 15) {
+          setNumber = 15;
+          setName = 'MINIMAX_LIGHT';
+        } else {
+          setNumber = 0;
+          setName = 'RANDOM_ZERO';
+        }
+
+        return [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          `<numberSet number="${setNumber}" name="${setName}">`,
+          `  <botStrengthPercent>${s}</botStrengthPercent>`,
+          `  <minimaxProbability>${(s / 100).toFixed(2)}</minimaxProbability>`,
+          `  <randomProbability>${((100 - s) / 100).toFixed(2)}</randomProbability>`,
+          '</numberSet>',
+        ].join('\n');
+      }
+
+      // LocalStorage 読み込み・保存
+      function loadHistoryFromLocalStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter((item) => item && typeof item === 'object' && Array.isArray(item.moves));
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function saveHistoryToLocalStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history));
+        } catch (err) {
+          showToast('LocalStorageへの保存でちょっとつまずいたじゃ〜！💦');
+        }
+      }
+
+      /**
+       * ファイル名＆UTF-8文字列データ配列から標準ZIP（STORE方式・UTF-8フラグ付き）バイナリを生成
+       * @param {Array<{name: string, content: string}>} entries
+       * @returns {Blob}
+       */
+      function createZipBlob(entries) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const entry of entries) {
+          const nameBytes = encoder.encode(entry.name);
+          const dataBytes = encoder.encode(entry.content);
+          const crc = calcCrc32(dataBytes);
+          const size = dataBytes.length;
+
+          // Local File Header (30 bytes + name + data)
+          const localHeader = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(localHeader.buffer);
+          lv.setUint32(0, 0x04034b50, true); // Local file header signature
+          lv.setUint16(4, 20, true); // Version needed (2.0)
+          lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+          lv.setUint16(8, 0, true); // Compression method: 0 (STORE)
+          lv.setUint16(10, 0, true); // Mod time
+          lv.setUint16(12, 0x0021, true); // Mod date
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, size, true);
+          lv.setUint32(22, size, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true); // Extra field length
+          localHeader.set(nameBytes, 30);
+
+          localParts.push(localHeader, dataBytes);
+
+          // Central Directory Header (46 bytes + name)
+          const centralHeader = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(centralHeader.buffer);
+          cv.setUint32(0, 0x02014b50, true); // Central file header signature
+          cv.setUint16(4, 20, true); // Version made by
+          cv.setUint16(6, 20, true); // Version needed
+          cv.setUint16(8, 0x0800, true); // UTF-8 flag
+          cv.setUint16(10, 0, true); // STORE
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0x0021, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, size, true);
+          cv.setUint32(24, size, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          centralHeader.set(nameBytes, 46);
+
+          centralParts.push(centralHeader);
+          offset += localHeader.length + dataBytes.length;
+        }
+
+        const centralDirOffset = offset;
+        let centralDirSize = 0;
+        for (const part of centralParts) {
+          centralDirSize += part.length;
+        }
+
+        // End of Central Directory Record (22 bytes)
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralDirSize, true);
+        ev.setUint32(16, centralDirOffset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+      }
+
+      /**
+       * バイナリZIP（.dngs）から格納されているJSONエントリを抽出するパーサー
+       * @param {ArrayBuffer} arrayBuffer
+       * @returns {Array<Object>}
+       */
+      function extractJsonRecordsFromZip(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        const decoder = new TextDecoder('utf-8');
+        const records = [];
+
+        let pos = 0;
+        while (pos + 30 <= bytes.length) {
+          const sig = view.getUint32(pos, true);
+          if (sig !== 0x04034b50) break;
+
+          const flags = view.getUint16(pos + 6, true);
+          const method = view.getUint16(pos + 8, true);
+          const compSize = view.getUint32(pos + 18, true);
+          const nameLen = view.getUint16(pos + 26, true);
+          const extraLen = view.getUint16(pos + 28, true);
+
+          const nameStart = pos + 30;
+          const nameEnd = nameStart + nameLen;
+          const dataStart = nameEnd + extraLen;
+          const dataEnd = dataStart + compSize;
+
+          if (dataEnd > bytes.length) break;
+
+          const fileName = decoder.decode(bytes.subarray(nameStart, nameEnd));
+          if (method === 0 && fileName.toLowerCase().endsWith('.json')) {
+            const rawText = decoder.decode(bytes.subarray(dataStart, dataEnd));
+            try {
+              const parsed = JSON.parse(rawText);
+              // 1対局グループJSON（matchId と moves を持つオブジェクト）を収集
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Array.isArray(parsed.moves)) {
+                records.push(parsed);
+              }
+            } catch (e) {
+              // 不正なJSONはスキップ
+            }
+          }
+
+          // UTF-8フラグ有無に関わらず次ヘッダへ進む
+          void flags;
+          pos = dataEnd;
+        }
+
+        return records;
+      }
+
+      /**
+       * 対局終了時に1対局分のJSONグループデータを生成して保存する
+       */
+      function recordCompletedMatch(winnerMark, winLine) {
+        const nowInfo = buildTimestampInfo(new Date());
+        const isBot = state.mode === 'bot';
+        const humanMark = isBot ? getHumanMark() : null;
+
+        let resultCode = 'draw';
+        let resultLabel = '引き分け';
+
+        if (winnerMark === 'draw') {
+          resultCode = 'draw';
+          resultLabel = '引き分け';
+        } else if (isBot) {
+          if (winnerMark === humanMark) {
+            resultCode = 'win';
+            resultLabel = '買った';
+          } else {
+            resultCode = 'loss';
+            resultLabel = '負けた';
+          }
+        } else {
+          // 友達対戦：〇勝利を「買った」、×勝利を「負けた」として記録しつつ詳細も保持
+          if (winnerMark === 'O') {
+            resultCode = 'win';
+            resultLabel = '買った（〇の勝ち）';
+          } else {
+            resultCode = 'loss';
+            resultLabel = '負けた（×の勝ち）';
+          }
+        }
+
+        const botStrength = isBot ? state.botStrength : null;
+        const numberSetXml = isBot ? buildNumberSetXml(state.botStrength) : null;
+
+        const matchGroup = {
+          matchId: `match_${nowInfo.compactKey}_${Math.random().toString(36).slice(2, 7)}`,
+          opponentType: isBot ? 'bot' : 'friend',
+          opponentLabel: isBot ? 'ロボット（ボット）' : '友達',
+          result: resultCode,
+          resultLabel,
+          winnerMark,
+          winLine: winLine ? winLine.slice() : null,
+          starter: state.starter,
+          humanMark,
+          botStrength,
+          numberSetXml,
+          timestamp: {
+            year: nowInfo.year,
+            month: nowInfo.month,
+            day: nowInfo.day,
+            hour: nowInfo.hour,
+            minute: nowInfo.minute,
+            second: nowInfo.second,
+            millisecond: nowInfo.millisecond,
+            formatted: nowInfo.formattedTimestamp,
+            iso: nowInfo.isoString,
+          },
+          moves: state.moves.map((m) => ({
+            step: m.step,
+            mark: m.mark,
+            actor: m.actor,
+            index: m.index,
+            boardAfter: m.boardAfter.slice(),
+            timestamp: m.timestamp,
+          })),
+        };
+
+        state.history.unshift(matchGroup);
+        saveHistoryToLocalStorage();
+        renderHistoryUI();
+      }
+
+      /**
+       * 現在の履歴を1対局=1JSONファイルとしてZIP化し、拡張子 .dngs でダウンロード保存
+       */
+      function exportHistoryAsDngs() {
+        if (!state.history.length) {
+          showToast('まだ保存できる対局履歴がねぇじゃ〜！まずは1局打ってみろじゃ！😄🔥');
+          return;
+        }
+
+        const nowInfo = buildTimestampInfo(new Date());
+        const entries = state.history.map((match, idx) => {
+          const seq = String(idx + 1).padStart(3, '0');
+          const key = match.timestamp && match.timestamp.year
+            ? `${match.timestamp.year}${String(match.timestamp.month).padStart(2, '0')}${String(match.timestamp.day).padStart(2, '0')}_${String(match.timestamp.hour).padStart(2, '0')}${String(match.timestamp.minute).padStart(2, '0')}${String(match.timestamp.second).padStart(2, '0')}_${String(match.timestamp.millisecond).padStart(3, '0')}`
+            : nowInfo.compactKey;
+          return {
+            name: `match_${seq}_${key}.json`,
+            content: JSON.stringify(match, null, 2),
+          };
+        });
+
+        const zipBlob = createZipBlob(entries);
+        const url = URL.createObjectURL(zipBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `neon_marubatsu_${nowInfo.compactKey}.dngs`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        showToast(`.dngs ファイル（${entries.length}対局分のJSON入りZIP）ば書き出したじゃ〜！📦✨`);
+      }
+
+      /**
+       * .dngs（ZIP）ファイルを読み込み、LocalStorageの履歴とマージして反映
+       */
+      function importDngsFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const buffer = ev.target.result;
+            const importedRecords = extractJsonRecordsFromZip(buffer);
+            if (!importedRecords.length) {
+              showToast('この .dngs の中さ対局JSONが見つかんねぇかったじゃ〜！💦');
+              return;
+            }
+
+            const existingIds = new Set(state.history.map((m) => m.matchId));
+            let addedCount = 0;
+
+            for (const rec of importedRecords) {
+              const id = rec.matchId || `imported_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+              if (!existingIds.has(id)) {
+                existingIds.add(id);
+                state.history.push({
+                  ...rec,
+                  matchId: id,
+                });
+                addedCount += 1;
+              }
+            }
+
+            // 新しい日時順に並び替え
+            state.history.sort((a, b) => {
+              const ta = a.timestamp && a.timestamp.iso ? Date.parse(a.timestamp.iso) : 0;
+              const tb = b.timestamp && b.timestamp.iso ? Date.parse(b.timestamp.iso) : 0;
+              return tb - ta;
+            });
+
+            saveHistoryToLocalStorage();
+            renderHistoryUI();
+            showToast(`${addedCount}件の新しい対局データば .dngs から引き継いだじゃ〜！📂🔥`);
+          } catch (err) {
+            showToast('.dngs ファイルの読み込みでエラーが出たじゃ〜！💦');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      /**
+       * ハンバーガーメニュー内の履歴一覧を描画
+       */
+      function renderHistoryUI() {
+        const count = state.history.length;
+        dom.historyCountBadge.textContent = String(count);
+        dom.drawerHistorySummary.textContent = `保存済み: ${count} 局`;
+
+        if (count === 0) {
+          dom.historyListContainer.innerHTML = `
+            <div class="rounded-xl p-4 bg-white/5 border border-white/10 text-center text-xs text-slate-300 leading-relaxed">
+              まだ対局履歴がねぇじゃ〜！〇×ば打って勝負終わらせれば、自動でここに記録されるべさ！😄✨
+            </div>
+          `;
+          return;
+        }
+
+        dom.historyListContainer.innerHTML = state.history
+          .map((match, idx) => {
+            const tsText = match.timestamp && match.timestamp.formatted
+              ? match.timestamp.formatted
+              : '日時不明';
+            const oppText = match.opponentLabel || (match.opponentType === 'bot' ? 'ロボット（ボット）' : '友達');
+            const resText = match.resultLabel || match.result || '不明';
+            const strengthText =
+              match.opponentType === 'bot' && typeof match.botStrength === 'number'
+                ? `強さ ${match.botStrength}%`
+                : '友達対戦';
+
+            const badgeColor =
+              match.result === 'win'
+                ? 'text-neongreen border-neongreen/50 bg-emerald-950/50'
+                : match.result === 'loss'
+                ? 'text-neonmagenta border-neonmagenta/50 bg-pink-950/50'
+                : 'text-neonyellow border-neonyellow/50 bg-yellow-950/40';
+
+            return `
+              <div class="rounded-xl p-3 bg-white/5 border border-white/15 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black border ${badgeColor}">
+                    ${resText}
+                  </span>
+                  <span class="text-[11px] font-bold text-cyan-200">${oppText} • ${strengthText}</span>
+                </div>
+                <div class="text-[11px] text-slate-300 font-medium">
+                  🕒 ${tsText}
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="text-[11px] text-slate-400">手数: ${match.moves.length} 手</span>
+                  <button
+                    type="button"
+                    data-replay-index="${idx}"
+                    class="replay-open-btn px-3 py-1.5 rounded-lg text-xs font-black bg-neoncyan/20 border border-neoncyan text-neoncyan hover:bg-neoncyan/35 transition cursor-pointer"
+                  >
+                    🎬 リプレイ再生
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        Array.from(document.querySelectorAll('.replay-open-btn')).forEach((btn) => {
+          btn.addEventListener('click', () => {
+            sfxClick();
+            const index = Number(btn.dataset.replayIndex);
+            if (Number.isFinite(index) && state.history[index]) {
+              openReplayModal(state.history[index]);
+            }
+          });
+        });
+      }
+
+      // リプレイ再生ロジック
+      function stopReplayTimer() {
+        state.replay.isPlaying = false;
+        if (state.replay.timerId) {
+          clearInterval(state.replay.timerId);
+          state.replay.timerId = null;
+        }
+        dom.replayPlayPauseBtn.textContent = '▶ 再生';
+      }
+
+      function startReplayTimer() {
+        stopReplayTimer();
+        const match = state.replay.match;
+        if (!match) return;
+        if (state.replay.stepIndex >= match.moves.length) {
+          state.replay.stepIndex = 0;
+          renderReplayFrame();
+        }
+        state.replay.isPlaying = true;
+        dom.replayPlayPauseBtn.textContent = '⏸ 一時停止';
+        state.replay.timerId = setInterval(() => {
+          if (!state.replay.match) {
+            stopReplayTimer();
+            return;
+          }
+          if (state.replay.stepIndex < state.replay.match.moves.length) {
+            state.replay.stepIndex += 1;
+            renderReplayFrame();
+          } else {
+            stopReplayTimer();
+          }
+        }, state.replay.speedMs);
+      }
+
+      function renderReplayFrame() {
+        const match = state.replay.match;
+        if (!match) return;
+
+        const totalSteps = match.moves.length;
+        const step = Math.max(0, Math.min(totalSteps, state.replay.stepIndex));
+        state.replay.stepIndex = step;
+
+        const boardSnapshot = step === 0 ? Array(9).fill(null) : match.moves[step - 1].boardAfter;
+
+        dom.replayBoardGrid.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'replay-cell';
+          const val = boardSnapshot[i];
+          if (val === 'O') {
+            cell.innerHTML = `
+              <span class="mark-svg-wrap">
+                <svg class="mark-svg mark-o" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+                  <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                </svg>
+              </span>
+            `;
+          } else if (val === 'X') {
+            cell.innerHTML = `
+              <span class="mark-svg-wrap">
+                <svg class="mark-svg mark-x" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+                  <line x1="22" y1="22" x2="78" y2="78" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                  <line x1="78" y1="22" x2="22" y2="78" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                </svg>
+              </span>
+            `;
+          }
+          dom.replayBoardGrid.appendChild(cell);
+        }
+
+        dom.replayStepCounter.textContent = `手番 ${step} / ${totalSteps}`;
+        dom.replayPrevBtn.disabled = step <= 0;
+        dom.replayNextBtn.disabled = step >= totalSteps;
+
+        if (step === 0) {
+          dom.replayMoveDetail.textContent = '対局開始のまっさらな盤面だじゃ！再生すて動きば見てみろじゃ〜！🎬✨';
+        } else {
+          const mv = match.moves[step - 1];
+          const row = Math.floor(mv.index / 3) + 1;
+          const col = (mv.index % 3) + 1;
+          dom.replayMoveDetail.textContent =
+            `${mv.step}手目：${mv.actor}（${mv.mark}）が ${row}行${col}列（マス${mv.index + 1}）さ打ったじゃ！[${mv.timestamp || ''}]`;
+        }
+      }
+
+      function openReplayModal(match) {
+        stopReplayTimer();
+        state.replay.match = match;
+        state.replay.stepIndex = 0;
+
+        const oppLabel = match.opponentLabel || (match.opponentType === 'bot' ? 'ロボット（ボット）' : '友達');
+        const resLabel = match.resultLabel || match.result || '';
+        dom.replayModalTitle.textContent = `${oppLabel}戦 — ${resLabel} 🎬`;
+        dom.replayMetaText.textContent = `結果: ${resLabel} ／ 相手: ${oppLabel}`;
+        dom.replayTimestampDetail.textContent = match.timestamp && match.timestamp.formatted
+          ? match.timestamp.formatted
+          : '不明';
+
+        if (match.opponentType === 'bot') {
+          dom.replayOpponentDetail.textContent = `ロボット（強さ: ${match.botStrength}%）`;
+          dom.replayXmlBox.classList.remove('hidden');
+          dom.replayXmlBox.textContent = match.numberSetXml || buildNumberSetXml(match.botStrength || 0);
+        } else {
+          dom.replayOpponentDetail.textContent = '友達対戦（ボット強さ・ナンバーセットXMLなし）';
+          dom.replayXmlBox.classList.add('hidden');
+          dom.replayXmlBox.textContent = '';
+        }
+
+        renderReplayFrame();
+        dom.replayModal.classList.remove('hidden');
+        dom.replayModal.classList.add('flex');
+      }
+
+      function closeReplayModal() {
+        stopReplayTimer();
+        state.replay.match = null;
+        dom.replayModal.classList.add('hidden');
+        dom.replayModal.classList.remove('flex');
+      }
+
+      function setDrawerOpen(open) {
+        dom.hamburgerBtn.setAttribute('aria-expanded', String(open));
+        if (open) {
+          dom.drawerBackdrop.classList.remove('hidden');
+          dom.hamburgerDrawer.classList.remove('drawer-closed');
+          dom.hamburgerDrawer.classList.add('drawer-open');
+          renderHistoryUI();
+        } else {
+          dom.drawerBackdrop.classList.add('hidden');
+          dom.hamburgerDrawer.classList.remove('drawer-open');
+          dom.hamburgerDrawer.classList.add('drawer-closed');
+        }
+      }
+
+      /**
+       * 指定周波数・長さ・波形でピコ音再生
+       */
+      function playTone(freq, duration = 0.09, type = 'square', delay = 0, gainVal = 0.07) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (err) {
+          // 音声再生エラーは無視してゲーム継続
+        }
+      }
+
+      function sfxPlace(mark) {
+        if (mark === 'O') {
+          playTone(587.33, 0.08, 'triangle', 0, 0.09); // D5
+          playTone(880, 0.09, 'sine', 0.045, 0.08); // A5
+        } else {
+          playTone(440, 0.08, 'square', 0, 0.06); // A4
+          playTone(329.63, 0.09, 'sawtooth', 0.045, 0.05); // E4
+        }
+      }
+
+      function sfxWin(isPlayerWin) {
+        if (isPlayerWin) {
+          playTone(523.25, 0.11, 'square', 0, 0.07); // C5
+          playTone(659.25, 0.11, 'square', 0.1, 0.07); // E5
+          playTone(783.99, 0.11, 'square', 0.2, 0.07); // G5
+          playTone(1046.5, 0.26, 'triangle', 0.3, 0.1); // C6
+        } else {
+          playTone(392.0, 0.14, 'sawtooth', 0, 0.065); // G4
+          playTone(349.23, 0.14, 'sawtooth', 0.13, 0.065); // F4
+          playTone(293.66, 0.25, 'sawtooth', 0.26, 0.07); // D4
+        }
+      }
+
+      function sfxDraw() {
+        playTone(466.16, 0.11, 'triangle', 0, 0.07);
+        playTone(415.3, 0.16, 'triangle', 0.12, 0.07);
+      }
+
+      function sfxClick() {
+        playTone(740, 0.05, 'sine', 0, 0.05);
+      }
+
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      /**
+       * 年月日時分秒ミリ秒（YYYY, MM, DD, HH, mm, ss, SSS）を厳密に生成
+       */
+      function buildDetailedTimestamp(dateObj = new Date()) {
+        const d = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+        const year = d.getFullYear();
+        const month = d.getMonth() + 1;
+        const day = d.getDate();
+        const hour = d.getHours();
+        const minute = d.getMinutes();
+        const second = d.getSeconds();
+        const millisecond = d.getMilliseconds();
+
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const pad3 = (n) => String(n).padStart(3, '0');
+
+        const formatted =
+          `${year}年${pad2(month)}月${pad2(day)}日 ` +
+          `${pad2(hour)}時${pad2(minute)}分${pad2(second)}秒${pad3(millisecond)}ミリ秒`;
+
+        return {
+          iso: d.toISOString(),
+          epochMs: d.getTime(),
+          year,
+          month,
+          day,
+          hour,
+          minute,
+          second,
+          millisecond,
+          formatted,
+        };
+      }
+
+      /**
+       * 現在の強さ（0..100）に対応するプリセット名を取得
+       */
+      function getStrengthPresetName(strength) {
+        const s = Number(strength);
+        if (s === 15) return 'よわっち';
+        if (s === 50) return 'ふつう';
+        if (s === 80) return 'つよめ';
+        if (s === 100) return 'むてき';
+        return 'カスタム';
+      }
+
+      /**
+       * トースト通知表示（alert() の代替）
+       */
+      function showArchiveToast(message, isError = false) {
+        if (!dom.archiveToast) return;
+        dom.archiveToast.textContent = message;
+        dom.archiveToast.className = isError
+          ? 'rounded-xl px-3 py-2 text-xs font-bold border border-neonmagenta bg-pink-950/75 text-pink-100 leading-relaxed'
+          : 'rounded-xl px-3 py-2 text-xs font-bold border border-neongreen/60 bg-emerald-950/65 text-neongreen leading-relaxed';
+        dom.archiveToast.classList.remove('hidden');
+      }
+
+      /**
+       * LocalStorage へ対局履歴を保存
+       */
+      function saveHistoryToLocalStorage() {
+        try {
+          const payload = {
+            version: 1,
+            format: 'dngs-localstorage',
+            updatedAt: buildDetailedTimestamp(new Date()),
+            matches: state.matchHistory.slice(0, MAX_STORED_MATCHES),
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          updateStorageStatusUI();
+        } catch (err) {
+          showArchiveToast('LocalStorageさ保存すっ時エラー出たじゃ…容量ば確認すてけれな💦', true);
+        }
+      }
+
+      /**
+       * 対局レコードの正規化（インポート・LocalStorage復元共通）
+       */
+      function normalizeMatchRecord(raw, fallbackIndex = 0) {
+        if (!raw || typeof raw !== 'object') return null;
+
+        const mode = raw.mode === 'friend' || raw.opponentType === 'friend' ? 'friend' : 'bot';
+        const opponentType = mode === 'bot' ? 'robot' : 'friend';
+
+        const rawOutcome = raw.outcome || raw.resultForPlayer1 || raw.result;
+        let outcome = 'draw';
+        if (rawOutcome === 'win' || rawOutcome === 'loss' || rawOutcome === 'draw') {
+          outcome = rawOutcome;
+        } else if (raw.winner === 'O') {
+          outcome = mode === 'bot' ? (raw.humanMark === 'O' ? 'win' : 'loss') : 'win';
+        } else if (raw.winner === 'X') {
+          outcome = mode === 'bot' ? (raw.humanMark === 'X' ? 'win' : 'loss') : 'loss';
+        }
+
+        const strength =
+          mode === 'bot'
+            ? Math.max(0, Math.min(100, Number(raw.botStrength ?? raw.strength ?? 100) || 0))
+            : null;
+        const presetName =
+          mode === 'bot'
+            ? (typeof raw.presetName === 'string' && raw.presetName.trim()) ||
+              (typeof raw.strengthPreset === 'string' && raw.strengthPreset.trim()) ||
+              getStrengthPresetName(strength)
+            : null;
+
+        const tsSource = raw.timestamp && typeof raw.timestamp === 'object' ? raw.timestamp : {};
+        const baseDate = tsSource.iso
+          ? new Date(tsSource.iso)
+          : typeof tsSource.epochMs === 'number'
+          ? new Date(tsSource.epochMs)
+          : new Date();
+        const builtTs = buildDetailedTimestamp(baseDate);
+        const timestamp = {
+          iso: tsSource.iso || builtTs.iso,
+          epochMs: typeof tsSource.epochMs === 'number' ? tsSource.epochMs : builtTs.epochMs,
+          year: Number.isFinite(Number(tsSource.year)) ? Number(tsSource.year) : builtTs.year,
+          month: Number.isFinite(Number(tsSource.month)) ? Number(tsSource.month) : builtTs.month,
+          day: Number.isFinite(Number(tsSource.day)) ? Number(tsSource.day) : builtTs.day,
+          hour: Number.isFinite(Number(tsSource.hour)) ? Number(tsSource.hour) : builtTs.hour,
+          minute: Number.isFinite(Number(tsSource.minute)) ? Number(tsSource.minute) : builtTs.minute,
+          second: Number.isFinite(Number(tsSource.second)) ? Number(tsSource.second) : builtTs.second,
+          millisecond: Number.isFinite(Number(tsSource.millisecond))
+            ? Number(tsSource.millisecond)
+            : builtTs.millisecond,
+          formatted:
+            typeof tsSource.formatted === 'string' && tsSource.formatted
+              ? tsSource.formatted
+              : builtTs.formatted,
+        };
+
+        const starter = raw.starter === 'X' ? 'X' : 'O';
+        const humanMark = mode === 'bot' ? (raw.humanMark === 'X' ? 'X' : 'O') : null;
+        const botMark = mode === 'bot' ? (humanMark === 'O' ? 'X' : 'O') : null;
+
+        const moves = Array.isArray(raw.moves)
+          ? raw.moves
+              .map((m, idx) => {
+                if (!m || typeof m !== 'object') return null;
+                const index = Number(m.index);
+                const mark = m.mark === 'O' || m.mark === 'X' ? m.mark : null;
+                if (!mark || !Number.isInteger(index) || index < 0 || index > 8) return null;
+                const boardAfter =
+                  Array.isArray(m.boardAfter) && m.boardAfter.length === 9
+                    ? m.boardAfter.map((c) => (c === 'O' || c === 'X' ? c : null))
+                    : null;
+                return {
+                  turnNumber: Number(m.turnNumber) || idx + 1,
+                  index,
+                  mark,
+                  actor:
+                    m.actor ||
+                    (mode === 'bot' ? (mark === botMark ? 'robot' : 'player') : mark === 'O' ? 'player1' : 'player2'),
+                  timestamp: m.timestamp || timestamp.iso,
+                  boardAfter,
+                };
+              })
+              .filter(Boolean)
+          : [];
+
+        // boardAfter が欠けている場合の補完
+        const runningBoard = Array(9).fill(null);
+        for (const mv of moves) {
+          runningBoard[mv.index] = mv.mark;
+          if (!mv.boardAfter) {
+            mv.boardAfter = runningBoard.slice();
+          }
+        }
+
+        const finalBoard =
+          Array.isArray(raw.finalBoard) && raw.finalBoard.length === 9
+            ? raw.finalBoard.map((c) => (c === 'O' || c === 'X' ? c : null))
+            : runningBoard.slice();
+
+        const evalResult = evaluateBoard(finalBoard);
+        const winner =
+          raw.winner === 'O' || raw.winner === 'X' || raw.winner === 'draw'
+            ? raw.winner
+            : evalResult.winner || 'draw';
+        const winLine = Array.isArray(raw.winLine) && raw.winLine.length === 3 ? raw.winLine : evalResult.line;
+
+        const id =
+          typeof raw.id === 'string' && raw.id.trim()
+            ? raw.id.trim()
+            : `match_${timestamp.epochMs}_${fallbackIndex}_${Math.random().toString(36).slice(2, 7)}`;
+
+        return {
+          id,
+          mode,
+          opponentType, // 'robot' | 'friend'
+          opponentLabel: mode === 'bot' ? 'ロボット（ボット）' : '友達',
+          outcome, // 'win' | 'loss' | 'draw'
+          winner, // 'O' | 'X' | 'draw'
+          winLine,
+          starter,
+          humanMark,
+          botMark,
+          botStrength: strength,
+          strengthNumber: strength,
+          presetName,
+          timestamp,
+          moves,
+          finalBoard,
+        };
+      }
+
+      /**
+       * LocalStorage から履歴を読み込み
+       */
+      function loadHistoryFromLocalStorage() {
+        try {
+          const rawStr = localStorage.getItem(STORAGE_KEY);
+          if (!rawStr) {
+            state.matchHistory = [];
+            updateStorageStatusUI();
+            return;
+          }
+          const parsed = JSON.parse(rawStr);
+          const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed.matches) ? parsed.matches : [];
+          state.matchHistory = list
+            .map((item, idx) => normalizeMatchRecord(item, idx))
+            .filter(Boolean)
+            .sort((a, b) => (b.timestamp?.epochMs || 0) - (a.timestamp?.epochMs || 0))
+            .slice(0, MAX_STORED_MATCHES);
+          updateStorageStatusUI();
+        } catch (err) {
+          state.matchHistory = [];
+          updateStorageStatusUI();
+        }
+      }
+
+      /**
+       * 終了した1局を履歴グループとして記録し、LocalStorageに保存
+       */
+      function recordFinishedMatch(winner, winLine) {
+        const endTs = buildDetailedTimestamp(new Date());
+        const mode = state.mode;
+        const botMark = getBotMark();
+        const humanMark = getHumanMark();
+
+        let outcome = 'draw';
+        if (winner === 'O' || winner === 'X') {
+          if (mode === 'bot') {
+            outcome = winner === humanMark ? 'win' : 'loss';
+          } else {
+            outcome = winner === 'O' ? 'win' : 'loss';
+          }
+        }
+
+        const strength = mode === 'bot' ? state.botStrength : null;
+        const presetName = mode === 'bot' ? getStrengthPresetName(strength) : null;
+
+        const matchRecord = normalizeMatchRecord({
+          id: `dngs_${endTs.epochMs}_${Math.random().toString(36).slice(2, 8)}`,
+          mode,
+          opponentType: mode === 'bot' ? 'robot' : 'friend',
+          outcome,
+          winner,
+          winLine: Array.isArray(winLine) ? winLine.slice() : null,
+          starter: state.starter,
+          humanMark,
+          botMark,
+          botStrength: strength,
+          presetName,
+          timestamp: endTs,
+          moves: state.moveHistory.map((m) => ({
+            turnNumber: m.turnNumber,
+            index: m.index,
+            mark: m.mark,
+            actor: m.actor,
+            timestamp: m.timestamp,
+            boardAfter: m.boardAfter.slice(),
+          })),
+          finalBoard: state.board.slice(),
+        });
+
+        if (matchRecord) {
+          state.matchHistory.unshift(matchRecord);
+          if (state.matchHistory.length > MAX_STORED_MATCHES) {
+            state.matchHistory = state.matchHistory.slice(0, MAX_STORED_MATCHES);
+          }
+          saveHistoryToLocalStorage();
+          renderHistoryDrawer();
+        }
+      }
+
+      /**
+       * 履歴件数バッジ＆ストレージ表示更新
+       */
+      function updateStorageStatusUI() {
+        const count = state.matchHistory.length;
+        if (dom.historyCountBadge) {
+          dom.historyCountBadge.textContent = String(count);
+        }
+        if (dom.storageStatusText) {
+          dom.storageStatusText.textContent = `💾 LocalStorage 連動中（${count}件の対局グループ保存済み）`;
+        }
+      }
+
+      // =========================================================================
+      // 本物の ZIP アーカイブ生成＆解凍（.dngs 拡張子用・外部ライブラリ不使用）
+      // =========================================================================
+      // CRC32 計算（純粋JSによるZIPアーカイブ生成用）
+      const CRC32_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) {
+            c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          }
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function computeCRC32(uint8Array) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < uint8Array.length; i++) {
+          crc = CRC32_TABLE[(crc ^ uint8Array[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      /**
+       * 複数のファイル（{ name: string, content: string }）から標準 ZIP (STORE方式) バイナリを生成
+       * 拡張子を .dngs にしても .zip にリネームしても標準ZIPとして解凍可能
+       */
+      function createZipUint8Array(files) {
+        const encoder = new TextEncoder();
+        const localChunks = [];
+        const centralChunks = [];
+        let offset = 0;
+
+        // DOS日時（2026-12-16 00:00:00 基準）
+        const dosTime = 0;
+        const dosDate = ((2026 - 1980) << 9) | (12 << 5) | 16;
+
+        for (const file of files) {
+          const nameBytes = encoder.encode(String(file.name));
+          const dataBytes = encoder.encode(String(file.content));
+          const crc = computeCRC32(dataBytes);
+          const size = dataBytes.length;
+
+          // Local File Header (30 bytes + name)
+          const localHeader = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(localHeader.buffer);
+          lv.setUint32(0, 0x04034b50, true); // Local file header signature
+          lv.setUint16(4, 20, true); // Version needed to extract (2.0)
+          lv.setUint16(6, 0x0800, true); // General purpose bit flag: UTF-8 filename
+          lv.setUint16(8, 0, true); // Compression method: 0 (STORE / 無圧縮)
+          lv.setUint16(10, dosTime, true);
+          lv.setUint16(12, dosDate, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, size, true); // Compressed size
+          lv.setUint32(22, size, true); // Uncompressed size
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true); // Extra field length
+          localHeader.set(nameBytes, 30);
+
+          localChunks.push(localHeader, dataBytes);
+
+          // Central Directory File Header (46 bytes + name)
+          const centralHeader = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(centralHeader.buffer);
+          cv.setUint32(0, 0x02014b50, true); // Central file header signature
+          cv.setUint16(4, 20, true); // Version made by
+          cv.setUint16(6, 20, true); // Version needed
+          cv.setUint16(8, 0x0800, true); // UTF-8 flag
+          cv.setUint16(10, 0, true); // STORE
+          cv.setUint16(12, dosTime, true);
+          cv.setUint16(14, dosDate, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, size, true);
+          cv.setUint32(24, size, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true); // Extra length
+          cv.setUint16(32, 0, true); // Comment length
+          cv.setUint16(34, 0, true); // Disk number start
+          cv.setUint16(36, 0, true); // Internal file attributes
+          cv.setUint32(38, 0, true); // External file attributes
+          cv.setUint32(42, offset, true); // Relative offset of local header
+          centralHeader.set(nameBytes, 46);
+
+          centralChunks.push(centralHeader);
+          offset += localHeader.length + dataBytes.length;
+        }
+
+        const centralStartOffset = offset;
+        let centralSize = 0;
+        for (const ch of centralChunks) {
+          centralSize += ch.length;
+        }
+
+        // End of Central Directory Record (22 bytes)
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, files.length, true);
+        ev.setUint16(10, files.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, centralStartOffset, true);
+        ev.setUint16(20, 0, true);
+
+        const totalLength = offset + centralSize + eocd.length;
+        const output = new Uint8Array(totalLength);
+        let cursor = 0;
+
+        for (const chunk of localChunks) {
+          output.set(chunk, cursor);
+          cursor += chunk.length;
+        }
+        for (const chunk of centralChunks) {
+          output.set(chunk, cursor);
+          cursor += chunk.length;
+        }
+        output.set(eocd, cursor);
+
+        return output;
+      }
+
+      /**
+       * ZIP (STORE / DeflateRaw 対応) バイナリからファイル一覧を抽出
+       */
+      async function extractZipEntries(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        const decoder = new TextDecoder('utf-8');
+        const entries = [];
+
+        let pos = 0;
+        while (pos + 30 <= bytes.length) {
+          const sig = view.getUint32(pos, true);
+          if (sig !== 0x04034b50) {
+            break;
+          }
+          const flags = view.getUint16(pos + 6, true);
+          const method = view.getUint16(pos + 8, true);
+          const compSize = view.getUint32(pos + 18, true);
+          const nameLen = view.getUint16(pos + 26, true);
+          const extraLen = view.getUint16(pos + 28, true);
+
+          const nameStart = pos + 30;
+          const nameEnd = nameStart + nameLen;
+          if (nameEnd > bytes.length) break;
+
+          const fileName = decoder.decode(bytes.subarray(nameStart, nameEnd));
+          const dataStart = nameEnd + extraLen;
+          const dataEnd = dataStart + compSize;
+          if (dataEnd > bytes.length) break;
+
+          const rawSlice = bytes.subarray(dataStart, dataEnd);
+          let textContent = null;
+
+          if (method === 0) {
+            // STORE（無圧縮）
+            textContent = decoder.decode(rawSlice);
+          } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+            // Deflate (raw) 展開対応
+            try {
+              const ds = new DecompressionStream('deflate-raw');
+              const writer = ds.writable.getWriter();
+              writer.write(rawSlice);
+              writer.close();
+              const decompressedBuf = await new Response(ds.readable).arrayBuffer();
+              textContent = decoder.decode(new Uint8Array(decompressedBuf));
+            } catch (e) {
+              textContent = null;
+            }
+          }
+
+          if (typeof textContent === 'string' && !fileName.endsWith('/')) {
+            entries.push({ name: fileName, content: textContent, flags });
+          }
+
+          pos = dataEnd;
+        }
+
+        return entries;
+      }
+
+      /**
+       * 対局履歴を .dngs（中身はZIP＋JSONデータ群）としてダウンロード保存
+       */
+      function exportHistoryAsDngs() {
+        if (!state.matchHistory.length) {
+          showArchiveToast('まだ保存すっ対局履歴がねぇじゃ〜！1局遊んでから保存すてけれな！🎮✨', true);
+          return;
+        }
+
+        try {
+          const exportTs = buildDetailedTimestamp(new Date());
+          const groupEntries = state.matchHistory.map((m, idx) => {
+            const groupObj = {
+              groupIndex: idx + 1,
+              id: m.id,
+              opponentType: m.opponentType, // 'robot' | 'friend'
+              opponentLabel: m.opponentLabel,
+              mode: m.mode,
+              outcome: m.outcome, // 'win' | 'loss' | 'draw'
+              winner: m.winner,
+              winLine: m.winLine,
+              starter: m.starter,
+              humanMark: m.humanMark,
+              botMark: m.botMark,
+              botStrength: m.botStrength, // ロボット時は 0..100、友達時は null
+              presetName: m.presetName, // ロボット時のプリセット名/カスタム
+              timestamp: m.timestamp, // 年月日時分秒ミリ秒 + ISO
+              moves: m.moves,
+              finalBoard: m.finalBoard,
+            };
+            return groupObj;
+          });
+
+          const manifestObj = {
+            format: 'NEON_MARUBATSU_TSUGARU_DNGS',
+            archiveType: 'ZIP',
+            version: 1,
+            exportedAt: exportTs,
+            totalMatches: groupEntries.length,
+            matches: groupEntries,
+          };
+
+          const filesForZip = [
+            {
+              name: 'manifest_and_matches.json',
+              content: JSON.stringify(manifestObj, null, 2),
+            },
+            {
+              name: 'matches_grouped.json',
+              content: JSON.stringify(groupEntries, null, 2),
+            },
+          ];
+
+          // 各対局を個別グループJSONとしても同梱し、ZIP開いたときに分かりやすくする
+          groupEntries.forEach((grp, i) => {
+            const padIdx = String(i + 1).padStart(3, '0');
+            const ts = grp.timestamp;
+            const stampPart =
+              `${ts.year}${String(ts.month).padStart(2, '0')}${String(ts.day).padStart(2, '0')}_` +
+              `${String(ts.hour).padStart(2, '0')}${String(ts.minute).padStart(2, '0')}${String(ts.second).padStart(2, '0')}_${String(ts.millisecond).padStart(3, '0')}`;
+            filesForZip.push({
+              name: `groups/match_${padIdx}_${stampPart}_${grp.opponentType}_${grp.outcome}.json`,
+              content: JSON.stringify(grp, null, 2),
+            });
+          });
+
+          const zipBytes = createZipUint8Array(filesForZip);
+          const blob = new Blob([zipBytes], { type: 'application/zip' });
+          const url = URL.createObjectURL(blob);
+
+          const pad2 = (n) => String(n).padStart(2, '0');
+          const pad3 = (n) => String(n).padStart(3, '0');
+          const fileName =
+            `tsugaru_neon_${exportTs.year}${pad2(exportTs.month)}${pad2(exportTs.day)}_` +
+            `${pad2(exportTs.hour)}${pad2(exportTs.minute)}${pad2(exportTs.second)}${pad3(exportTs.millisecond)}.dngs`;
+
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+          sfxWin(true);
+          showArchiveToast(
+            `📦 ${fileName} 保存したじゃ〜！中身は本物のZIPだべさ。拡張子ば .zip に変えればJSONデータ見れんだじゃ〜！✨🎉`
+          );
+        } catch (err) {
+          showArchiveToast('保存処理でつまずいたじゃ…もう一回押してみろじゃ〜💦', true);
+        }
+      }
+
+      /**
+       * .dngs（または .zip / .json）ファイルから対局履歴を読み込み、LocalStorage に反映
+       */
+      async function importHistoryFromFile(file) {
+        if (!file) return;
+
+        try {
+          const lowerName = file.name.toLowerCase();
+          let collectedRawMatches = [];
+
+          if (lowerName.endsWith('.json')) {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            if (Array.isArray(parsed)) {
+              collectedRawMatches = parsed;
+            } else if (parsed && Array.isArray(parsed.matches)) {
+              collectedRawMatches = parsed.matches;
+            } else if (parsed && typeof parsed === 'object') {
+              collectedRawMatches = [parsed];
+            }
+          } else {
+            // .dngs / .zip はZIPバイナリとして展開し、中のJSONを全探索
+            const buf = await file.arrayBuffer();
+            const entries = await extractZipEntries(buf);
+            if (!entries.length) {
+              throw new Error('ZIPエントリが空');
+            }
+
+            // まずは統合JSONを優先確認
+            const primaryEntry =
+              entries.find((e) => e.name.endsWith('manifest_and_matches.json')) ||
+              entries.find((e) => e.name.endsWith('matches_grouped.json'));
+
+            if (primaryEntry) {
+              const parsed = JSON.parse(primaryEntry.content);
+              if (Array.isArray(parsed)) {
+                collectedRawMatches = parsed;
+              } else if (parsed && Array.isArray(parsed.matches)) {
+                collectedRawMatches = parsed.matches;
+              }
+            } else {
+              // 個別グループJSON群から収集
+              for (const ent of entries) {
+                if (!ent.name.toLowerCase().endsWith('.json')) continue;
+                try {
+                  const p = JSON.parse(ent.content);
+                  if (Array.isArray(p)) {
+                    collectedRawMatches.push(...p);
+                  } else if (p && Array.isArray(p.matches)) {
+                    collectedRawMatches.push(...p.matches);
+                  } else if (p && typeof p === 'object') {
+                    collectedRawMatches.push(p);
+                  }
+                } catch (e) {
+                  // 不正なJSONエントリはスキップ
+                }
+              }
+            }
+          }
+
+          const normalizedImports = collectedRawMatches
+            .map((m, i) => normalizeMatchRecord(m, i))
+            .filter(Boolean);
+
+          if (!normalizedImports.length) {
+            showArchiveToast('ファイルの中に有効な対局JSONが見つからねかったじゃ〜💦', true);
+            return;
+          }
+
+          // 既存履歴とID重複を避けつつマージ
+          const existingMap = new Map();
+          for (const item of state.matchHistory) {
+            existingMap.set(item.id, item);
+          }
+          let addedCount = 0;
+          for (const imp of normalizedImports) {
+            if (!existingMap.has(imp.id)) {
+              existingMap.set(imp.id, imp);
+              addedCount += 1;
+            } else {
+              // 同IDでも最新データで上書き更新
+              existingMap.set(imp.id, imp);
+            }
+          }
+
+          state.matchHistory = Array.from(existingMap.values())
+            .sort((a, b) => (b.timestamp?.epochMs || 0) - (a.timestamp?.epochMs || 0))
+            .slice(0, MAX_STORED_MATCHES);
+
+          saveHistoryToLocalStorage();
+          renderHistoryDrawer();
+          sfxWin(true);
+          showArchiveToast(
+            `📂 ${file.name} 読み込み完了だじゃ〜！${normalizedImports.length}件（新規${addedCount}件）ばLocalStorageさ引き継いだべさ〜！🔥🙌`
+          );
+        } catch (err) {
+          showArchiveToast(
+            `「${file.name}」の読み込みに失敗したじゃ〜！壊れてねぇか確かめてみろじゃ💦`,
+            true
+          );
+        }
+      }
+
+      // =========================================================================
+      // ハンバーガーメニュー（履歴ドロワー）描画＆開閉
+      // =========================================================================
+
+      function openHistoryDrawer() {
+        sfxClick();
+        renderHistoryDrawer();
+        dom.historyDrawerBackdrop.classList.remove('hidden');
+        dom.historyDrawer.classList.remove('translate-x-full');
+        dom.hamburgerBtn.setAttribute('aria-expanded', 'true');
+        requestAnimationFrame(() => {
+          dom.historyDrawerBackdrop.classList.remove('opacity-0');
+        });
+      }
+
+      function closeHistoryDrawer() {
+        sfxClick();
+        dom.historyDrawerBackdrop.classList.add('opacity-0');
+        dom.historyDrawer.classList.add('translate-x-full');
+        dom.hamburgerBtn.setAttribute('aria-expanded', 'false');
+        setTimeout(() => {
+          if (dom.historyDrawer.classList.contains('translate-x-full')) {
+            dom.historyDrawerBackdrop.classList.add('hidden');
+          }
+        }, 220);
+      }
+
+      function formatOutcomeBadge(match) {
+        if (match.mode === 'bot') {
+          if (match.outcome === 'win') {
+            return { text: 'おめさんの勝ち 🏆', cls: 'bg-neoncyan/20 text-neoncyan border-neoncyan/60' };
+          }
+          if (match.outcome === 'loss') {
+            return { text: 'おめさんの負け 💀', cls: 'bg-neonmagenta/20 text-neonmagenta border-neonmagenta/60' };
+          }
+          return { text: '引き分け 🤝', cls: 'bg-neonyellow/20 text-neonyellow border-neonyellow/60' };
+        }
+        if (match.winner === 'O') {
+          return { text: '〇 の勝ち 🏆', cls: 'bg-neoncyan/20 text-neoncyan border-neoncyan/60' };
+        }
+        if (match.winner === 'X') {
+          return { text: '× の勝ち 🏆', cls: 'bg-neonmagenta/20 text-neonmagenta border-neonmagenta/60' };
+        }
+        return { text: '引き分け 🤝', cls: 'bg-neonyellow/20 text-neonyellow border-neonyellow/60' };
+      }
+
+      function renderHistoryDrawer() {
+        updateStorageStatusUI();
+        const list = state.matchHistory;
+
+        if (!list.length) {
+          dom.historyListContainer.innerHTML = `
+            <div class="rounded-2xl p-6 text-center bg-white/5 border border-white/10 space-y-2">
+              <div class="text-3xl">🕹️</div>
+              <p class="text-sm font-black text-white">まだ対局履歴がねぇじゃ〜！</p>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                1局終わるごとに自動で LocalStorage さ記録されるべさ！過去の .dngs ファイルば読み込むこともできるじゃ〜✨
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        dom.historyListContainer.innerHTML = '';
+        list.forEach((match, idx) => {
+          const badge = formatOutcomeBadge(match);
+          const oppText = match.opponentType === 'robot' ? '🤖 ロボット' : '👯 友達';
+          const strengthText =
+            match.opponentType === 'robot'
+              ? `強さ ${match.botStrength}%（${match.presetName || getStrengthPresetName(match.botStrength)}）`
+              : '友達対戦（強さ設定なし）';
+
+          const card = document.createElement('div');
+          card.className =
+            'rounded-2xl p-3.5 sm:p-4 bg-cyberpanel/90 border border-white/15 hover:border-neoncyan/60 transition space-y-2.5';
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] font-display font-bold text-slate-400">#${idx + 1}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-white/10 text-white border border-white/15">
+                    ${oppText}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${badge.cls}">
+                    ${badge.text}
+                  </span>
+                </div>
+                <div class="text-xs font-bold text-neonyellow">
+                  ${strengthText} • 先攻: ${match.starter}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-replay-id="${match.id}"
+                class="replay-launch-btn px-3 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-neoncyan to-sky-400 text-slate-950 shadow-[0_0_12px_rgba(0,245,255,0.35)] hover:brightness-110 transition cursor-pointer shrink-0"
+              >
+                ▶ リプレイ
+              </button>
+            </div>
+
+            <div class="text-[11px] font-mono text-cyan-200/85 bg-black/40 rounded-lg px-2.5 py-1.5 border border-white/5 break-all">
+              🕒 ${match.timestamp.formatted}
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>指し手: ${match.moves.length}手</span>
+              <span>ID: ${match.id.slice(-8)}</span>
+            </div>
+          `;
+
+          const replayBtn = card.querySelector('.replay-launch-btn');
+          replayBtn.addEventListener('click', () => {
+            openReplayModal(match);
+          });
+
+          dom.historyListContainer.appendChild(card);
+        });
+      }
+
+      // =========================================================================
+      // リプレイ再生ビューア
+      // =========================================================================
+
+      function initReplayBoardGrid() {
+        dom.replayBoardGrid.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell-btn rounded-2xl flex items-center justify-center select-none relative';
+          cell.style.cursor = 'default';
+          dom.replayBoardGrid.appendChild(cell);
+        }
+      }
+
+      function stopReplayAutoPlay() {
+        state.replay.isPlaying = false;
+        if (state.replay.timerId) {
+          clearInterval(state.replay.timerId);
+          state.replay.timerId = null;
+        }
+        if (dom.replayPlayBtn) {
+          dom.replayPlayBtn.textContent = '▶ 再生';
+        }
+      }
+
+      function startReplayAutoPlay() {
+        const match = state.replay.match;
+        if (!match) return;
+        const maxStep = match.moves.length;
+
+        if (state.replay.stepIndex >= maxStep) {
+          state.replay.stepIndex = 0;
+          renderReplayStep();
+        }
+
+        stopReplayAutoPlay();
+        state.replay.isPlaying = true;
+        dom.replayPlayBtn.textContent = '⏸ 停止';
+
+        state.replay.timerId = setInterval(() => {
+          const currentMatch = state.replay.match;
+          if (!currentMatch) {
+            stopReplayAutoPlay();
+            return;
+          }
+          if (state.replay.stepIndex < currentMatch.moves.length) {
+            state.replay.stepIndex += 1;
+            renderReplayStep();
+            const mv = currentMatch.moves[state.replay.stepIndex - 1];
+            if (mv) sfxPlace(mv.mark);
+          } else {
+            stopReplayAutoPlay();
+          }
+        }, 700);
+      }
+
+      function renderReplayStep() {
+        const match = state.replay.match;
+        if (!match) return;
+
+        const totalMoves = match.moves.length;
+        const step = Math.max(0, Math.min(totalMoves, state.replay.stepIndex));
+        state.replay.stepIndex = step;
+
+        // ステップ時点の盤面を構築
+        const boardAtStep = Array(9).fill(null);
+        for (let i = 0; i < step; i++) {
+          const mv = match.moves[i];
+          boardAtStep[mv.index] = mv.mark;
+        }
+
+        const evalAtStep = evaluateBoard(boardAtStep);
+        const showWin = step === totalMoves && match.winner && match.winner !== 'draw' && Array.isArray(match.winLine);
+        const activeWinLine = showWin ? match.winLine : evalAtStep.line;
+        const activeWinner = showWin ? match.winner : evalAtStep.winner;
+
+        // 9マス描画
+        const cells = dom.replayBoardGrid.children;
+        for (let i = 0; i < 9; i++) {
+          const cell = cells[i];
+          const mark = boardAtStep[i];
+          const isWinCell = Array.isArray(activeWinLine) && activeWinLine.includes(i);
+
+          cell.className = 'cell-btn rounded-2xl flex items-center justify-center select-none relative';
+          cell.style.cursor = 'default';
+          if (isWinCell && (mark === 'O' || mark === 'X')) {
+            cell.classList.add(mark === 'O' ? 'cell-win-o' : 'cell-win-x');
+          }
+
+          if (mark === 'O') {
+            cell.innerHTML = `
+              <span class="mark-svg-wrap mark-pop">
+                <svg class="mark-svg mark-o" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                  <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                </svg>
+              </span>
+            `;
+          } else if (mark === 'X') {
+            cell.innerHTML = `
+              <span class="mark-svg-wrap mark-pop">
+                <svg class="mark-svg mark-x" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                  <line x1="22" y1="22" x2="78" y2="78" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                  <line x1="78" y1="22" x2="22" y2="78" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                </svg>
+              </span>
+            `;
+          } else {
+            cell.innerHTML = '';
+          }
+        }
+
+        // 勝利ライン描画
+        if (Array.isArray(activeWinLine) && activeWinLine.length === 3 && (activeWinner === 'O' || activeWinner === 'X')) {
+          const cellCenters = [
+            [50, 50], [150, 50], [250, 50],
+            [50, 150], [150, 150], [250, 150],
+            [50, 250], [150, 250], [250, 250],
+          ];
+          const [x1, y1] = cellCenters[activeWinLine[0]];
+          const [x2, y2] = cellCenters[activeWinLine[2]];
+          dom.replayWinLineBeam.setAttribute('x1', String(x1));
+          dom.replayWinLineBeam.setAttribute('y1', String(y1));
+          dom.replayWinLineBeam.setAttribute('x2', String(x2));
+          dom.replayWinLineBeam.setAttribute('y2', String(y2));
+          const isO = activeWinner === 'O';
+          dom.replayWinLineBeam.setAttribute('stroke', isO ? '#00f5ff' : '#ff2a85');
+          dom.replayWinLineOverlay.classList.remove('hidden');
+        } else {
+          dom.replayWinLineOverlay.classList.add('hidden');
+        }
+
+        // カウンター・スクラバー・ナレーション
+        dom.replayStepCounter.textContent = `手番: ${step} / ${totalMoves}`;
+        dom.replayScrubber.max = String(totalMoves);
+        dom.replayScrubber.value = String(step);
+
+        if (step === 0) {
+          dom.replayStepTime.textContent = match.timestamp.formatted;
+          dom.replayStepNarration.textContent = '対局スタート直前だじゃ！どんなふうに打ったべかな〜？👀✨';
+        } else {
+          const mv = match.moves[step - 1];
+          const row = Math.floor(mv.index / 3) + 1;
+          const col = (mv.index % 3) + 1;
+          const actorLabel =
+            match.mode === 'bot'
+              ? mv.mark === match.botMark
+                ? `ロボット(${mv.mark})`
+                : `おめさん(${mv.mark})`
+              : `${mv.mark}さん`;
+          dom.replayStepTime.textContent = mv.timestamp || match.timestamp.formatted;
+
+          if (step === totalMoves && match.winner === 'draw') {
+            dom.replayStepNarration.textContent = `${step}手目：${actorLabel} が (${row}行,${col}列) さ打って引き分け決着だじゃ〜！🤝`;
+          } else if (step === totalMoves && (match.winner === 'O' || match.winner === 'X')) {
+            dom.replayStepNarration.textContent = `${step}手目：${actorLabel} が (${row}行,${col}列) さ打って三つ揃い勝利だじゃ〜！🏆🔥`;
+          } else {
+            dom.replayStepNarration.textContent = `${step}手目：${actorLabel} が (${row}行,${col}列) さ ${mv.mark} 置いたべさ！⚡`;
+          }
+        }
+
+        // ログハイライト
+        const logItems = dom.replayMoveLog.querySelectorAll('[data-log-step]');
+        logItems.forEach((el) => {
+          const s = Number(el.dataset.logStep);
+          if (s === step) {
+            el.className =
+              'px-2.5 py-1.5 rounded-lg text-xs font-black bg-neoncyan/25 text-white border border-neoncyan cursor-pointer flex items-center justify-between';
+          } else {
+            el.className =
+              'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer flex items-center justify-between';
+          }
+        });
+      }
+
+      function openReplayModal(match) {
+        if (!match) return;
+        sfxClick();
+        stopReplayAutoPlay();
+        state.replay.match = match;
+        state.replay.stepIndex = 0;
+
+        const badge = formatOutcomeBadge(match);
+        const oppDesc =
+          match.opponentType === 'robot'
+            ? `🤖 ロボット（強さ ${match.botStrength}% / ${match.presetName || getStrengthPresetName(match.botStrength)}）`
+            : '👯 友達対戦';
+
+        dom.replayMetaBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-black text-white">${oppDesc}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${badge.cls}">${badge.text}</span>
+          </div>
+          <div class="text-xs text-cyan-200/90 font-mono">🕒 ${match.timestamp.formatted}</div>
+        `;
+
+        // 手順ログ一覧構築
+        dom.replayMoveLog.innerHTML = '';
+        const startRow = document.createElement('div');
+        startRow.dataset.logStep = '0';
+        startRow.className =
+          'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer flex items-center justify-between';
+        startRow.innerHTML = `<span>0. 対局開始前</span><span class="text-[10px] text-slate-400">初期盤面</span>`;
+        startRow.addEventListener('click', () => {
+          stopReplayAutoPlay();
+          state.replay.stepIndex = 0;
+          renderReplayStep();
+        });
+        dom.replayMoveLog.appendChild(startRow);
+
+        match.moves.forEach((mv, i) => {
+          const r = Math.floor(mv.index / 3) + 1;
+          const c = (mv.index % 3) + 1;
+          const rowEl = document.createElement('div');
+          rowEl.dataset.logStep = String(i + 1);
+          rowEl.className =
+            'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer flex items-center justify-between';
+          rowEl.innerHTML = `
+            <span>${i + 1}. <strong class="${mv.mark === 'O' ? 'mark-o' : 'mark-x'}">${mv.mark}</strong> → (${r}行, ${c}列)</span>
+            <span class="text-[10px] font-mono text-slate-400">${(mv.timestamp || '').slice(11, 23) || ''}</span>
+          `;
+          rowEl.addEventListener('click', () => {
+            stopReplayAutoPlay();
+            state.replay.stepIndex = i + 1;
+            renderReplayStep();
+          });
+          dom.replayMoveLog.appendChild(rowEl);
+        });
+
+        renderReplayStep();
+        dom.replayModal.classList.remove('hidden');
+        dom.replayModal.classList.add('flex');
+      }
+
+      function closeReplayModal() {
+        sfxClick();
+        stopReplayAutoPlay();
+        state.replay.match = null;
+        dom.replayModal.classList.add('hidden');
+        dom.replayModal.classList.remove('flex');
+      }
+
+      /**
+       * 指定マスに手を打つ処理
+       */
+      function applyMove(index, mark) {
+        if (state.winner !== null || state.board[index] !== null) return false;
+
+        const moveTs = buildDetailedTimestamp(new Date());
+        const botMark = getBotMark();
+        const actor =
+          state.mode === 'bot' ? (mark === botMark ? 'robot' : 'player') : mark === 'O' ? 'player1' : 'player2';
+
+        state.board[index] = mark;
+        state.moveHistory.push({
+          turnNumber: state.moveHistory.length + 1,
+          index,
+          mark,
+          actor,
+          timestamp: moveTs.iso,
+          boardAfter: state.board.slice(),
+        });
+        sfxPlace(mark);
+
+        const outcome = evaluateBoard(state.board);
+        if (outcome.winner) {
+          state.winner = outcome.winner;
+          state.winLine = outcome.line;
+          state.isBotBusy = false;
+
+          if (outcome.winner === 'draw') {
+            state.scores.draw += 1;
+            sfxDraw();
+          } else {
+            state.scores[outcome.winner] += 1;
+            const humanMark = getHumanMark();
+            const isPlayerWin = state.mode === 'friend' || outcome.winner === humanMark;
+            sfxWin(isPlayerWin);
+          }
+          recordFinishedMatch(outcome.winner, outcome.line);
+          render();
+          return true;
+        }
+
+        state.currentTurn = mark === 'O' ? 'X' : 'O';
+        render();
+
+        // ボットの手番なら少し間を置いて打つ
+        if (state.mode === 'bot' && state.currentTurn === botMark && state.winner === null) {
+          scheduleBotTurn();
+        }
+        return true;
+      }
+
+      let botTimerId = null;
+
+      function scheduleBotTurn() {
+        if (botTimerId) {
+          clearTimeout(botTimerId);
+          botTimerId = null;
+        }
+        state.isBotBusy = true;
+        render();
+
+        const delay = state.botStrength === 100 ? 420 : 300;
+        botTimerId = setTimeout(() => {
+          botTimerId = null;
+          if (state.winner !== null || state.mode !== 'bot') {
+            state.isBotBusy = false;
+            render();
+            return;
+          }
+          const botMark = getBotMark();
+          if (state.currentTurn !== botMark) {
+            state.isBotBusy = false;
+            render();
+            return;
+          }
+
+          const moveIndex = chooseBotMove(state.board.slice(), botMark, state.botStrength);
+          state.isBotBusy = false;
+          if (moveIndex !== null) {
+            applyMove(moveIndex, botMark);
+          } else {
+            render();
+          }
+        }, delay);
+      }
+
+      /**
+       * 盤面のみリセット（スコア・保存済み履歴は維持）
+       */
+      function resetRound() {
+        if (botTimerId) {
+          clearTimeout(botTimerId);
+          botTimerId = null;
+        }
+        state.board = Array(9).fill(null);
+        state.moveHistory = [];
+        state.currentTurn = state.starter;
+        state.winner = null;
+        state.winLine = null;
+        state.isBotBusy = false;
+        render();
+
+        const botMark = getBotMark();
+        if (state.mode === 'bot' && state.currentTurn === botMark) {
+          scheduleBotTurn();
+        }
+      }
+
+      /**
+       * スコアも含めて現ラウンドリセット
+       */
+      function resetScoresAndRound() {
+        state.scores = { O: 0, X: 0, draw: 0 };
+        resetRound();
+      }
+
+      /**
+       * 3x3 盤面ボタンの初期化
+       */
+      function initBoardGrid() {
+        dom.boardGrid.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.index = String(i);
+          btn.setAttribute('aria-label', `マス ${i + 1}`);
+          btn.addEventListener('click', () => {
+            if (state.winner !== null || state.isBotBusy) return;
+            if (state.board[i] !== null) return;
+
+            const botMark = getBotMark();
+            if (state.mode === 'bot' && state.currentTurn === botMark) return;
+
+            applyMove(i, state.currentTurn);
+          });
+          dom.boardGrid.appendChild(btn);
+        }
+      }
+
+      /**
+       * イベントリスナー登録
+       */
+      function bindEvents() {
+        if (dom.toastCloseBtn) {
+          dom.toastCloseBtn.addEventListener('click', hideToast);
+        }
+
+        if (dom.drawerBackdrop) {
+          dom.drawerBackdrop.addEventListener('click', () => {
+            setDrawerOpen(false);
+          });
+        }
+
+        if (dom.replayPlayPauseBtn) {
+          dom.replayPlayPauseBtn.addEventListener('click', () => {
+            sfxClick();
+            if (state.replay.isPlaying) {
+              stopReplayTimer();
+            } else {
+              startReplayTimer();
+            }
+          });
+        }
+
+        if (Array.isArray(dom.replaySpeedBtns) && dom.replaySpeedBtns.length > 0) {
+          dom.replaySpeedBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              sfxClick();
+              const spd = Number(btn.dataset.replaySpeed) || 900;
+              state.replay.speedMs = spd;
+              dom.replaySpeedBtns.forEach((b) => {
+                const active = Number(b.dataset.replaySpeed) === spd;
+                b.className = active
+                  ? 'replay-speed-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-neoncyan/50 bg-neoncyan/20 text-neoncyan cursor-pointer'
+                  : 'replay-speed-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-white/15 bg-white/5 text-slate-300 cursor-pointer';
+              });
+              if (state.replay.isPlaying) {
+                startReplayTimer();
+              }
+            });
+          });
+        }
+
+        dom.modeBotBtn.addEventListener('click', () => {
+          sfxClick();
+          if (state.mode !== 'bot') {
+            state.mode = 'bot';
+            resetScoresAndRound();
+          }
+        });
+
+        dom.modeFriendBtn.addEventListener('click', () => {
+          sfxClick();
+          if (state.mode !== 'friend') {
+            state.mode = 'friend';
+            resetScoresAndRound();
+          }
+        });
+
+        dom.starterOBtn.addEventListener('click', () => {
+          sfxClick();
+          state.starter = 'O';
+          resetRound();
+        });
+
+        dom.starterXBtn.addEventListener('click', () => {
+          sfxClick();
+          state.starter = 'X';
+          resetRound();
+        });
+
+        dom.botStrengthSlider.addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          state.botStrength = Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 100;
+          updateStrengthUI();
+          render();
+        });
+
+        dom.presetBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            sfxClick();
+            const presetVal = Number(btn.dataset.preset);
+            if (Number.isFinite(presetVal)) {
+              state.botStrength = Math.max(0, Math.min(100, presetVal));
+              updateStrengthUI();
+              render();
+            }
+          });
+        });
+
+        dom.rematchBtn.addEventListener('click', () => {
+          sfxClick();
+          resetRound();
+        });
+
+        dom.clearBoardBtn.addEventListener('click', () => {
+          sfxClick();
+          resetRound();
+        });
+
+        dom.resetAllBtn.addEventListener('click', () => {
+          sfxClick();
+          resetScoresAndRound();
+        });
+
+        dom.soundToggleBtn.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          dom.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+          if (state.soundEnabled) {
+            dom.soundIcon.textContent = '🔊';
+            dom.soundLabel.textContent = 'ピコ音: ON';
+            ensureAudioContext();
+            sfxClick();
+          } else {
+            dom.soundIcon.textContent = '🔇';
+            dom.soundLabel.textContent = 'ピコ音: OFF';
+          }
+        });
+
+        // ハンバーガーメニュー＆.dngs＆リプレイイベント
+        dom.hamburgerBtn.addEventListener('click', openHistoryDrawer);
+        dom.closeDrawerBtn.addEventListener('click', closeHistoryDrawer);
+        dom.historyDrawerBackdrop.addEventListener('click', closeHistoryDrawer);
+
+        dom.exportDngsBtn.addEventListener('click', () => {
+          sfxClick();
+          exportHistoryAsDngs();
+        });
+
+        dom.importDngsInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (file) {
+            sfxClick();
+            await importHistoryFromFile(file);
+          }
+        });
+
+        dom.clearHistoryBtn.addEventListener('click', () => {
+          sfxClick();
+          state.matchHistory = [];
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch (err) {
+            // 無視
+          }
+          renderHistoryDrawer();
+          showArchiveToast('🧹 LocalStorage の対局履歴ば全部キレイさ消したじゃ〜！');
+        });
+
+        dom.closeReplayBtn.addEventListener('click', closeReplayModal);
+        dom.replayModal.addEventListener('click', (e) => {
+          if (e.target === dom.replayModal) {
+            closeReplayModal();
+          }
+        });
+
+        dom.replayStartBtn.addEventListener('click', () => {
+          sfxClick();
+          stopReplayAutoPlay();
+          state.replay.stepIndex = 0;
+          renderReplayStep();
+        });
+
+        dom.replayPrevBtn.addEventListener('click', () => {
+          sfxClick();
+          stopReplayAutoPlay();
+          if (state.replay.stepIndex > 0) {
+            state.replay.stepIndex -= 1;
+            renderReplayStep();
+          }
+        });
+
+        dom.replayPlayBtn.addEventListener('click', () => {
+          sfxClick();
+          if (state.replay.isPlaying) {
+            stopReplayAutoPlay();
+          } else {
+            startReplayAutoPlay();
+          }
+        });
+
+        dom.replayNextBtn.addEventListener('click', () => {
+          sfxClick();
+          stopReplayAutoPlay();
+          const maxStep = state.replay.match ? state.replay.match.moves.length : 0;
+          if (state.replay.stepIndex < maxStep) {
+            state.replay.stepIndex += 1;
+            renderReplayStep();
+          }
+        });
+
+        dom.replayScrubber.addEventListener('input', (e) => {
+          stopReplayAutoPlay();
+          state.replay.stepIndex = Number(e.target.value) || 0;
+          renderReplayStep();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (!dom.replayModal.classList.contains('hidden')) {
+              closeReplayModal();
+            } else if (!dom.historyDrawer.classList.contains('translate-x-full')) {
+              closeHistoryDrawer();
+            }
+          }
+        });
+      }
+
+      // =========================================================================
+      // オーディオ・勝敗判定・ミニマックス思考・盤面レンダリング
+      // =========================================================================
+
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function getHumanMark() {
+        return state.starter === 'O' ? 'O' : 'X';
+      }
+
+      function getBotMark() {
+        return getHumanMark() === 'O' ? 'X' : 'O';
+      }
+
+      function evaluateBoard(board) {
+        for (const line of WIN_LINES) {
+          const [a, b, c] = line;
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            return { winner: board[a], line };
+          }
+        }
+        if (board.every((cell) => cell !== null)) {
+          return { winner: 'draw', line: null };
+        }
+        return { winner: null, line: null };
+      }
+
+      function getEmptyIndices(board) {
+        const empty = [];
+        for (let i = 0; i < board.length; i++) {
+          if (board[i] === null) empty.push(i);
+        }
+        return empty;
+      }
+
+      /**
+       * ミニマックス法（深さ重み付け：速く勝ち、遅く負ける）
+       */
+      function minimax(board, depth, isMaximizing, botMark, humanMark, alpha = -Infinity, beta = Infinity) {
+        const { winner } = evaluateBoard(board);
+        if (winner === botMark) return 100 - depth;
+        if (winner === humanMark) return depth - 100;
+        if (winner === 'draw') return 0;
+
+        const empty = getEmptyIndices(board);
+        if (isMaximizing) {
+          let bestScore = -Infinity;
+          for (const idx of empty) {
+            board[idx] = botMark;
+            const score = minimax(board, depth + 1, false, botMark, humanMark, alpha, beta);
+            board[idx] = null;
+            if (score > bestScore) bestScore = score;
+            if (bestScore > alpha) alpha = bestScore;
+            if (beta <= alpha) break;
+          }
+          return bestScore;
+        } else {
+          let bestScore = Infinity;
+          for (const idx of empty) {
+            board[idx] = humanMark;
+            const score = minimax(board, depth + 1, true, botMark, humanMark, alpha, beta);
+            board[idx] = null;
+            if (score < bestScore) bestScore = score;
+            if (bestScore < beta) beta = bestScore;
+            if (beta <= alpha) break;
+          }
+          return bestScore;
+        }
+      }
+
+      function findBestMoveMinimax(board, botMark) {
+        const humanMark = botMark === 'O' ? 'X' : 'O';
+        const empty = getEmptyIndices(board);
+        if (empty.length === 0) return null;
+
+        // 初手完全空き盤面では中央・角からランダムに選んで単調さを防ぐ（最善手同値）
+        if (empty.length === 9) {
+          const openers = [0, 2, 4, 6, 8];
+          return pickRandom(openers);
+        }
+
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        const workBoard = board.slice();
+
+        for (const idx of empty) {
+          workBoard[idx] = botMark;
+          const score = minimax(workBoard, 0, false, botMark, humanMark, -Infinity, Infinity);
+          workBoard[idx] = null;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [idx];
+          } else if (score === bestScore) {
+            bestMoves.push(idx);
+          }
+        }
+
+        return bestMoves.length > 0 ? pickRandom(bestMoves) : empty[0];
+      }
+
+      /**
+       * ボットの強さ S (0..100) に応じて、S% の確率でミニマックス法、(100-S)% の確率で空きマスから完全ランダム
+       */
+      function chooseBotMove(board, botMark, strength) {
+        const empty = getEmptyIndices(board);
+        if (empty.length === 0) return null;
+
+        const clamped = Math.max(0, Math.min(100, Number(strength) || 0));
+        const roll = Math.random() * 100;
+        const useMinimax = clamped === 100 || roll < clamped;
+
+        if (useMinimax) {
+          return findBestMoveMinimax(board, botMark);
+        }
+        return pickRandom(empty);
+      }
+
+      function updateStrengthUI() {
+        const s = state.botStrength;
+        dom.botStrengthSlider.value = String(s);
+        dom.botStrengthBadge.textContent = `${s}%`;
+
+        if (s === 100) {
+          dom.botRankDesc.textContent =
+            '100%ミニマックス発動！おめさんは引き分けか負けにしかならねべさ〜！😎🔥';
+        } else if (s >= 75) {
+          dom.botRankDesc.textContent =
+            `${s}%の確率でミニマックス発動！かなり手強いから気抜くなじゃ〜！⚡😏`;
+        } else if (s >= 35) {
+          dom.botRankDesc.textContent =
+            `${s}%ミニマックス＆${100 - s}%ランダム！いい感じの勝負になるべさ〜！🎲✨`;
+        } else {
+          dom.botRankDesc.textContent =
+            `${s}%ミニマックス＆${100 - s}%ランダム！気楽に遊べるべさ〜！😄🌱`;
+        }
+      }
+
+      function render() {
+        updateStrengthUI();
+
+        // モード・先攻ボタンのアクティブ表示
+        if (state.mode === 'bot') {
+          dom.modeBotBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border-2 border-neoncyan bg-neoncyan/20 text-white shadow-[0_0_16px_rgba(0,245,255,0.35)]';
+          dom.modeFriendBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border border-white/15 bg-white/5 text-slate-300 hover:border-neonmagenta/60 hover:text-white';
+          dom.botDifficultyPanel.classList.remove('hidden');
+
+          const humanMark = getHumanMark();
+          const botMark = getBotMark();
+          dom.starterLabel.textContent = `2. 誰から始めるべか？（おめさん＝${humanMark} / ボット＝${botMark}）`;
+          dom.scoreOLabel.textContent = humanMark === 'O' ? 'おめさん (〇)' : 'ボット (〇)';
+          dom.scoreXLabel.textContent = humanMark === 'X' ? 'おめさん (×)' : 'ボット (×)';
+        } else {
+          dom.modeFriendBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border-2 border-neonmagenta bg-neonmagenta/20 text-white shadow-[0_0_16px_rgba(255,42,133,0.35)]';
+          dom.modeBotBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border border-white/15 bg-white/5 text-slate-300 hover:border-neoncyan/60 hover:text-white';
+          dom.botDifficultyPanel.classList.add('hidden');
+          dom.starterLabel.textContent = '2. どっちから始めるべか？（友達と交互に打つじゃ）';
+          dom.scoreOLabel.textContent = '〇 さん';
+          dom.scoreXLabel.textContent = '× さん';
+        }
+
+        if (state.starter === 'O') {
+          dom.starterOBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border-2 border-neoncyan bg-neoncyan/15 text-neoncyan';
+          dom.starterXBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border border-white/15 bg-white/5 text-slate-300 hover:border-neonmagenta/60 hover:text-white';
+        } else {
+          dom.starterXBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border-2 border-neonmagenta bg-neonmagenta/15 text-neonmagenta';
+          dom.starterOBtn.className =
+            'py-3 px-3 rounded-xl font-black text-sm transition cursor-pointer border border-white/15 bg-white/5 text-slate-300 hover:border-neoncyan/60 hover:text-white';
+        }
+
+        // スコア反映
+        dom.scoreO.textContent = String(state.scores.O);
+        dom.scoreX.textContent = String(state.scores.X);
+        dom.scoreDraw.textContent = String(state.scores.draw);
+
+        // 盤面9マス描画
+        const botMark = getBotMark();
+        const buttons = dom.boardGrid.children;
+        for (let i = 0; i < 9; i++) {
+          const btn = buttons[i];
+          if (!btn) continue;
+          const val = state.board[i];
+          const isWinCell = Array.isArray(state.winLine) && state.winLine.includes(i);
+          const canClick =
+            state.winner === null &&
+            !state.isBotBusy &&
+            val === null &&
+            !(state.mode === 'bot' && state.currentTurn === botMark);
+
+          btn.className = 'cell-btn rounded-2xl flex items-center justify-center select-none relative';
+          btn.disabled = !canClick;
+          btn.style.cursor = canClick ? 'pointer' : 'default';
+
+          if (isWinCell && (val === 'O' || val === 'X')) {
+            btn.classList.add(val === 'O' ? 'cell-win-o' : 'cell-win-x');
+          }
+
+          if (val === 'O') {
+            btn.innerHTML = `
+              <span class="mark-svg-wrap mark-pop">
+                <svg class="mark-svg mark-o" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                  <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                </svg>
+              </span>
+            `;
+          } else if (val === 'X') {
+            btn.innerHTML = `
+              <span class="mark-svg-wrap mark-pop">
+                <svg class="mark-svg mark-x" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                  <line x1="22" y1="22" x2="78" y2="78" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                  <line x1="78" y1="22" x2="22" y2="78" stroke="currentColor" stroke-width="12" stroke-linecap="round" />
+                </svg>
+              </span>
+            `;
+          } else {
+            btn.innerHTML = '';
+          }
+        }
+
+        // 勝利ラインオーバーレイ描画
+        if (Array.isArray(state.winLine) && state.winLine.length === 3 && (state.winner === 'O' || state.winner === 'X')) {
+          const centers = [
+            [50, 50], [150, 50], [250, 50],
+            [50, 150], [150, 150], [250, 150],
+            [50, 250], [150, 250], [250, 250],
+          ];
+          const [x1, y1] = centers[state.winLine[0]];
+          const [x2, y2] = centers[state.winLine[2]];
+          dom.winLineBeam.setAttribute('x1', String(x1));
+          dom.winLineBeam.setAttribute('y1', String(y1));
+          dom.winLineBeam.setAttribute('x2', String(x2));
+          dom.winLineBeam.setAttribute('y2', String(y2));
+          dom.winLineBeam.setAttribute('stroke', state.winner === 'O' ? '#00f5ff' : '#ff2a85');
+          dom.winLineOverlay.classList.remove('hidden');
+        } else {
+          dom.winLineOverlay.classList.add('hidden');
+        }
+
+        // 津軽弁ステータス表示更新
+        if (state.isBotBusy) {
+          dom.botThinkingIndicator.classList.remove('hidden');
+          dom.turnBadge.textContent = `ボット (${botMark}) 思考中...`;
+          dom.turnBadge.className =
+            'px-3 py-1 rounded-full text-xs font-black bg-neonmagenta/20 text-neonmagenta border border-neonmagenta/50';
+          dom.statusMessage.textContent =
+            state.botStrength === 100
+              ? pickRandom(MESSAGES.botThinking100)
+              : pickRandom(MESSAGES.botThinkingNormal);
+          dom.tsugaruSubMessage.textContent = `強さ ${state.botStrength}% 設定で次の一手ば計算してるじゃ〜！`;
+          return;
+        }
+
+        dom.botThinkingIndicator.classList.add('hidden');
+
+        if (state.winner === 'draw') {
+          dom.turnBadge.textContent = 'DRAW / 引き分け';
+          dom.turnBadge.className =
+            'px-3 py-1 rounded-full text-xs font-black bg-neonyellow/20 text-neonyellow border border-neonyellow/50';
+          dom.statusMessage.textContent = MESSAGES.draw.title;
+          dom.tsugaruSubMessage.textContent = MESSAGES.draw.sub;
+          return;
+        }
+
+        if (state.winner === 'O' || state.winner === 'X') {
+          dom.turnBadge.textContent = `${state.winner} WIN / 決着！`;
+          dom.turnBadge.className =
+            state.winner === 'O'
+              ? 'px-3 py-1 rounded-full text-xs font-black bg-neoncyan/20 text-neoncyan border border-neoncyan/50'
+              : 'px-3 py-1 rounded-full text-xs font-black bg-neonmagenta/20 text-neonmagenta border border-neonmagenta/50';
+
+          if (state.mode === 'bot') {
+            const humanMark = getHumanMark();
+            const msgObj = state.winner === humanMark ? MESSAGES.winO_bot : MESSAGES.winX_bot;
+            dom.statusMessage.textContent = msgObj.title;
+            dom.tsugaruSubMessage.textContent = msgObj.sub;
+          } else {
+            const msgObj = state.winner === 'O' ? MESSAGES.winO_friend : MESSAGES.winX_friend;
+            dom.statusMessage.textContent = msgObj.title;
+            dom.tsugaruSubMessage.textContent = msgObj.sub;
+          }
+          return;
+        }
+
+        // 進行中の手番メッセージ
+        if (state.currentTurn === 'O') {
+          dom.turnBadge.textContent = '〇 の番だじゃ！';
+          dom.turnBadge.className =
+            'px-3 py-1 rounded-full text-xs font-black bg-neoncyan/20 text-neoncyan border border-neoncyan/50';
+          dom.statusMessage.textContent =
+            state.mode === 'bot' ? pickRandom(MESSAGES.turnO_bot) : pickRandom(MESSAGES.turnO_friend);
+          dom.tsugaruSubMessage.textContent =
+            state.mode === 'bot'
+              ? `おめさんは ${getHumanMark()}、ボットは ${botMark}（強さ ${state.botStrength}%）だべさ！`
+              : '縦・横・斜め、どれが一つでも三つ揃えば勝ちだじゃ〜！';
+        } else {
+          dom.turnBadge.textContent = '× の番だじゃ！';
+          dom.turnBadge.className =
+            'px-3 py-1 rounded-full text-xs font-black bg-neonmagenta/20 text-neonmagenta border border-neonmagenta/50';
+          dom.statusMessage.textContent =
+            state.mode === 'bot' ? pickRandom(MESSAGES.turnO_bot) : pickRandom(MESSAGES.turnX_friend);
+          dom.tsugaruSubMessage.textContent =
+            state.mode === 'bot'
+              ? `おめさんは ${getHumanMark()}、ボットは ${botMark}（強さ ${state.botStrength}%）だべさ！`
+              : '相手のリーチば見抜いてブロックすてけれな〜！🔥';
+        }
+      }
+
+      // 初期化実行
+      initBoardGrid();
+      initReplayBoardGrid();
+      loadHistoryFromLocalStorage();
+      bindEvents();
+      render();
+      renderHistoryDrawer();
+
+      // ボット先攻で始まる場合の初回手番
+      const initialBotMark = getBotMark();
+      if (state.mode === 'bot' && state.currentTurn === initialBotMark) {
+        scheduleBotTurn();
+      }
+    })();
+  </script>
+</body>
+</html>
